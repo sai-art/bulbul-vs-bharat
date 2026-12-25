@@ -204,7 +204,7 @@ function reveal(clip, e, h, v, id) {
   const tell = async () => {
     const reasons = $$('[data-w][aria-pressed=true]').map((b) => b.dataset.w); if (told || !reasons.length) return; told = true;
     const box = $('#why'), note = $('#note').value; if (box) box.innerHTML = `<p class="note" role="status" style="margin:0">${t('thanks')}</p>`;
-    try { await api('why', { id, session, reasons, note }); } catch { /* the guess itself is already counted */ }
+    try { await api('vote', { id, session, reasons, note }); } catch { /* the guess itself is already counted */ }
   };
   $$('[data-w]').forEach((b) => { b.onclick = () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); $('#more').hidden = !$('[data-w][aria-pressed=true]'); }; });
   if ($('#tell')) $('#tell').onclick = tell;
