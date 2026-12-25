@@ -16,6 +16,7 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 2. Tap the five faces. The AI says the same words in five feelings.
 3. Tap **Play**. Hear a voice, pick the feeling, then say: real person or AI?
 4. Tap **Record** to act a line yourself and send a friend the challenge link.
+5. Tap **Agents**, talk to one, and say if its voice suits the job.
 
 | Guess the feeling | See the answer | Act a line yourself |
 | --- | --- | --- |
@@ -32,15 +33,46 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 7. **Rematch.** Where people win, Bulbul tries the feeling again in two other ways. Players decide which way works.
 8. **Report and open data.** Sarvam 105B explains the results, and anyone can download every guess.
 
+## Agent Factory
+
+<img src="public/demo/agents.png" width="720" alt="The Agent Factory: nine 3D bulbul birds dressed for their jobs, from guide to practice partner, and a card to make your own">
+
+A voice can win a listening test and still be wrong for a job. So visitors can also put the voice to work, then answer one question: **does this voice suit this job?** The answers are in the Report Card.
+
+| Agent | What it does besides talking |
+| --- | --- |
+| Wish maker | Writes a short wish, such as for New Year, that can be shared as a talking video |
+| Guide | Explains the game and opens the right screen |
+| Teacher | Explains one idea and sets a question to tap |
+| Storyteller | Tells a new story in parts, and the listener chooses what happens next |
+| Music teacher | Writes a short new tune, which the phone plays note by note |
+| Health helper | General tips and a list of questions for the doctor. Never a diagnosis or a medicine |
+| Calendar helper | Makes a calendar file from "Dentist tomorrow at 10" |
+| Cook | One simple dish with a tick list |
+| Practice partner | Plays an upset customer or a strict boss, and calms down if you handle it well |
+| Your own | Give it a name, a job and a voice. It is saved only on your phone |
+
+How one reply is made:
+
+1. **Saaras** writes down what the visitor said, if they spoke.
+2. **Prism** sorts the message. An emergency, self-harm, a medicine question or an unsafe request gets a fixed notice with the right number to call, and goes no further.
+3. **Sarvam 105B** writes a short reply, picks a feeling and fills in the extra (question, tune, list, date) in a fixed shape.
+4. Plain code checks the extra. A wrong date or a broken quiz is dropped.
+5. **Sarvam's latest TTS model** says the reply with that feeling. The words appear first, because the voice can take a while.
+
+Any reply can become a short, tall video of the 3D bulbul saying it, marked "AI voice". The video is made on the visitor's own phone. An agent that someone made can be shared as a link. The whole agent is inside the link, so nothing about it is stored.
+
+Only a reply written by the server can be voiced, so the page cannot be used to voice other text. Messages are not stored. Replies are limited for each visitor and for each day, and the owner can pause all agents from the setup page.
+
 ## How Sarvam is used
 
 | Product | Its job here | Code | Without it |
 | --- | --- | --- | --- |
-| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches | `perform` | No AI player |
-| Saaras v4 | Hears what a player recorded | `hear` | Anyone could publish any audio |
-| Sarvam Prism | Checks that the right line was said, and rejects lines whose words give the feeling away | `saidTheLine`, `wordsGiveAway` | We would measure the words, not the voice |
+| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents | `perform`, `speakReply` | No AI player |
+| Saaras v4 | Hears what a player recorded, or said to an agent | `hear` | Anyone could publish any audio |
+| Sarvam Prism | Checks that the right line was said, and rejects lines whose words give the feeling away. Checks every message to an agent | `saidTheLine`, `wordsGiveAway`, `guard` | We would measure the words, not the voice |
 | Sarvam Translate | Writes the "How it works" page in ten languages, and turns each line back into English as a check | `translate` | We could not check lines we do not read |
-| Sarvam 105B | Explains the results using only numbers we counted | `writeReport` | Results would be charts alone |
+| Sarvam 105B | Writes the agents' replies. Explains the results using only numbers we counted | `converse`, `writeReport` | No agents, and results would be charts alone |
 
 Every call goes through one file, [`lib/sarvam.js`](lib/sarvam.js). The TTS model id is a private setting and is not in this repo.
 
@@ -87,6 +119,8 @@ In Bengali, players also hear professional actors from [SUBESCO](https://doi.org
 
 ## Limits
 
+- Agents can be wrong. The health helper is not medical advice. Safety sorting by a model can miss things.
+- "Suits the job" is an opinion after one or more replies, from people who chose to try that agent.
 - This is a public game, not a controlled study. Players choose to take part.
 - Room noise can hint that a clip is human. That affects "who spoke" more than the feeling.
 - The lines are neutral on purpose. An expressive voice does better when the words fit the feeling, so this is a hard test for Bulbul, and the same hard test for people.
@@ -109,4 +143,4 @@ Players confirm that they are 18 or older and agree before sending a recording. 
 
 ## Credits
 
-Human baseline: SUBESCO by Sadia Sultana, M. Shahidur Rahman, M. Reza Selim and M. Zafar Iqbal, CC BY 4.0. Code written with AI assistance (Claude). Typeface: Anek by Ek Type, SIL Open Font License.
+Human baseline: SUBESCO by Sadia Sultana, M. Shahidur Rahman, M. Reza Selim and M. Zafar Iqbal, CC BY 4.0. Code written with AI assistance (Claude). 3D drawing: [three.js](https://threejs.org), MIT licence, in `public/vendor`. The 3D characters are our own, built from simple shapes in `public/stage3d.js`. Typeface: Anek by Ek Type, SIL Open Font License.
