@@ -39,7 +39,8 @@ async function api(path, body) {
 }
 let ready = null; // languages that have voices
 const open = (k) => !ready || ready.includes(k);
-async function loadReady() { try { ready = (await api('ready')).ready; } catch { ready = null; } if (ready?.length && !ready.includes(lang)) lang = ready.includes('en') ? 'en' : ready[0]; }
+let spoken = []; // languages with a spoken guide
+async function loadReady() { try { const r = await api('ready'); ready = r.ready; spoken = r.guide || []; } catch { ready = null; } if (ready?.length && !ready.includes(lang)) lang = ready.includes('en') ? 'en' : ready[0]; }
 /** Everything outside the main area follows the language too. */
 function frame() {
   document.documentElement.lang = ui() === 'od' ? 'or' : ui();
@@ -109,6 +110,19 @@ async function share(text, url, file) {
   window.open('https://wa.me/?text=' + encodeURIComponent(`${text} ${url}`), '_blank', 'noopener');
 }
 
+/** The host explains the game aloud. One voice, recorded once and dubbed into every language. */
+const guides = {};
+async function hearGuide() {
+  const b = $('#how'), l = ui(), here = screen; if (sound.button === b) return sound.stop();
+  clearInterval(stopHome); sound.stop(); b.disabled = true;
+  try {
+    const c = (guides[l] ||= await fetch('/api/audio?guide=' + l).then(async (r) => { if (!r.ok) throw new Error('The guide could not be loaded. Try again.'); const f = await r.blob(); let env = [0]; try { env = envelope(await toWav(f)); } catch { /* the voice still plays */ } return { url: URL.createObjectURL(f), env }; }));
+    if (here !== screen) return; b.disabled = false; actor.set('bulbul', 'happy', 'The bulbul explains how to play'); paint('happy');
+    sound.button = b; b.classList.add('on'); sound.audio.src = c.url; sound.audio.onended = () => sound.stop();
+    actor.level = () => (sound.button === b ? c.env[Math.floor(sound.audio.currentTime / .02)] || 0 : 0);
+    await sound.audio.play();
+  } catch (e) { if (here === screen) { b.disabled = false; sound.stop(); fail(e); } }
+}
 const examples = {}; // one line in five feelings, per language
 const example = async (l) => (examples[l] ||= await api('sample?lang=' + l));
 async function home() {
@@ -117,10 +131,10 @@ async function home() {
     <ol class="steps">${['step1', 'step2', 'step3'].map((k) => `<li>${t(k)}</li>`).join('')}</ol>
     <section id="try" hidden><h3>${t('tryIt')}</h3><div class="faces" role="group" aria-label="${t('tryIt')}">${FEELINGS.map((e) => `<button data-e="${e}" aria-pressed="false">${face(e)}${feel2(e)}</button>`).join('')}</div><p class="note" id="tryNote">${t('tryNote')}</p></section>
     <button class="go stay" id="g">${t('play')}</button><p class="note under">${t('free')}</p>
-    <button class="quiet" id="a">${t('recordToo')}</button>
+    ${spoken.includes(ui()) ? `<button class="quiet hearit" id="how"><b></b>${t('guide')}</button>` : ''}<button class="quiet" id="a">${t('recordToo')}</button>
     <section class="meet"><h2>${t('agNew')}</h2><div class="agents row">${agents.strip(8)}</div><button class="quiet" id="ag">${t('agAll')}</button></section>
     <section class="why"><h2>${t('why')}</h2><p>${t('whyText')}</p><p>${t('name')}</p></section>`);
-  $('#pick').onclick = pickLang;
+  $('#pick').onclick = pickLang; if ($('#how')) $('#how').onclick = hearGuide;
   $('#g').onclick = startGuess; $('#a').onclick = act; $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
   let i = 0; const step = () => { const e = FEELINGS[i % 5]; actor.set(i % 2 ? 'person' : 'bulbul', e, `${i % 2 ? 'A person' : 'A bulbul bird'} looking ${NAMES[e].toLowerCase()}`); paint(e); i++; };
   step(); if (!calm()) stopHome = setInterval(step, 2300);

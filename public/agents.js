@@ -6,6 +6,8 @@ export const AGENTS = ['wish', 'guide', 'teacher', 'story', 'music', 'health', '
 const COLOUR = { wish: 'fear', guide: 'confused', teacher: 'happy', story: 'angry', music: 'still', health: 'sad', calendar: 'happy', cook: 'confused', practice: 'still', own: 'still' };
 const LOOK = { wish: 'happy', guide: 'happy', teacher: 'happy', story: 'fear', music: 'happy', health: 'still', calendar: 'still', cook: 'happy', practice: 'angry', own: 'confused' };
 const STYLES = { warm: 'agWarm', bright: 'agBright', deep: 'agDeep' };
+/** Agents that can work from a photo of a page: homework, a recipe, an invitation. */
+const READS = ['teacher', 'story', 'calendar', 'cook', 'own'];
 const mood = (f) => (f === 'calm' ? 'still' : f);
 
 export function agentFactory(x) {
@@ -48,27 +50,27 @@ export function agentFactory(x) {
     nav('agents'); x.view(() => talk(agent, own));
     const title = own ? esc(own.name) : t('a_' + agent);
     show(`<button class="link back" id="back">← ${t('agAll')}</button><h2 class="who">${title}</h2><div id="log" aria-live="polite">${own ? `<p class="note">${esc(own.job)}</p>` : `<button class="ask" id="ask">${t('q_' + agent)}</button>`}</div>
-      <form id="say"><input id="msg" maxlength="300" autocomplete="off" placeholder="${t('agType')}" aria-label="${t('agType')}"><button type="button" id="mic" aria-label="${t('agTalk')}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>${t('agTalk')}</span></button><button id="sendMsg">${t('sendWhy')}</button></form>
+      <form id="say"><input id="msg" maxlength="300" autocomplete="off" placeholder="${t('agType')}" aria-label="${t('agType')}"><button type="button" id="mic" aria-label="${t('agTalk')}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>${t('agTalk')}</span></button><button id="sendMsg">${t('sendWhy')}</button></form>${READS.includes(agent) ? `<label class="quiet photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3.2L9 5h6l1.8 2.5H20A1.5 1.5 0 0 1 21.5 9v9.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 4 7.5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13.3" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>${t('agPhoto')}<input type="file" id="photo" accept="image/*"></label><p class="note small">${t('agCare')}</p>` : ''}
       <p class="note small">${t('agNote')}</p>${own ? `<button class="quiet" id="pass">${t('agLink')}</button>${saved().some((a) => a.name === own.name && a.job === own.job) ? `<button class="link" id="drop">${t('agRemove')}</button>` : ''}` : ''}`);
     document.body.classList.add('talking');
     const here = screen(), log = $('#log'), past = [], rest = mood(LOOK[agent] === 'angry' ? 'calm' : LOOK[agent]);
     const wear = (f, label = '') => actor.set('bulbul', f, label || `The ${agent} agent`, agent);
     wear(rest); paint(COLOUR[agent] === 'still' ? null : COLOUR[agent]);
-    let busy = false, asked = false, turn = 0;
+    let busy = false, asked = false, turn = 0, page = '';
     const add = (cls, html) => { const d = document.createElement('div'); d.className = 'line ' + cls; d.innerHTML = html; log.append(d); d.scrollIntoView({ block: 'nearest', behavior: x.calm() ? 'auto' : 'smooth' }); return d; };
-    const lock = (on) => { busy = on; $('#msg').disabled = $('#mic').disabled = $('#sendMsg').disabled = on; };
+    const lock = (on) => { busy = on; $('#msg').disabled = $('#mic').disabled = $('#sendMsg').disabled = on; if ($('#photo')) $('#photo').disabled = on; };
 
     async function send(what) {
       if (busy) return; const mine = ++turn; lock(true); sound.stop(); $('.msg')?.remove(); $('#ask')?.remove();
       const me = add('me', what.text ? esc(what.text) : '…'), it = add('it', `<p class="wait">${t('agThink')}</p>`); wear('confused');
       try {
         const now = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-        const r = await x.api('agent', { do: 'talk', session, agent, own, lang: x.lang(), past, now, ...what });
+        const r = await x.api('agent', { do: 'talk', session, agent, own, lang: x.lang(), past, now, page, ...what });
         if (here !== screen()) return;
         me.textContent = r.heard;
         if (r.notice) { it.className = 'line it care'; it.innerHTML = `<p>${linkNumbers(two('n_' + r.notice))}</p>`; wear('still'); lock(false); return; }
         past.push({ me: true, text: r.heard }, { me: false, text: r.say }); if (past.length > 6) past.splice(0, 2);
-        it.innerHTML = `<p>${esc(r.say)}</p><p class="wait">${t('agVoice')}</p>`; wear(mood(r.feeling)); if (r.feeling !== 'calm') paint(r.feeling);
+        it.innerHTML = `<p>${esc(r.say)}</p>${r.checked ? `<p class="seal">✓ ${t('agCheck')}</p>` : ''}<p class="wait">${t('agVoice')}</p>`; wear(mood(r.feeling)); if (r.feeling !== 'calm') paint(r.feeling);
         if (r.action) extra(it, r.action);
         lock(false); voice(it, r, mine);
       } catch (e) { if (here !== screen()) return; it.remove(); if (what.text) $('#msg').value = what.text; me.remove(); wear(rest); lock(false); fail(e); }
@@ -126,6 +128,18 @@ export function agentFactory(x) {
       }
     }
 
+    // A photo of a page. It is made small on the phone first, and the words that were read stay on this screen.
+    if ($('#photo')) $('#photo').onchange = async (e) => {
+      const file = e.target.files[0]; e.target.value = ''; if (!file || busy) return; $('.msg')?.remove(); sound.stop(); lock(true); wear('confused');
+      const d = add('me page', `<p>${t('agRead')}</p>`);
+      try {
+        const r = await x.api('agent', { do: 'page', session, lang: x.lang(), image: await smallPhoto(file) }); if (here !== screen()) return;
+        page = r.text; $$('.line.page').forEach((o) => o !== d && o.remove()); $('#ask')?.remove();
+        d.innerHTML = `<p><b>${t('agPage')}</b></p><p class="read">${esc(page.slice(0, 160))}${page.length > 160 ? '…' : ''}</p><button class="link">${t('agOff')}</button>`; $('button', d).onclick = () => { page = ''; d.remove(); };
+        wear('happy'); lock(false); $('#msg').focus({ preventScroll: true });
+      } catch (err) { if (here !== screen()) return; d.remove(); wear(rest); lock(false); fail(err); }
+    };
+
     // The microphone: tap to speak, tap again to stop.
     let rec = null; const recording = () => rec?.state === 'recording', mic = $('#mic');
     mic.onclick = async () => {
@@ -181,4 +195,13 @@ export function calendarFile(e, now = new Date()) {
 }
 function saveEvent(e) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([calendarFile(e)], { type: 'text/calendar' })); a.download = 'event.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+}
+
+/** Shrinks a photo on the visitor's own phone, so that it uploads quickly and carries no location. */
+async function smallPhoto(file) {
+  let img; try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { throw new Error('This photo could not be opened. Try a JPG or PNG photo.'); }
+  const k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  for (const q of [0.85, 0.65, 0.45]) { const s = c.toDataURL('image/jpeg', q).split(',')[1]; if (s.length < 2.9e6) return s; }
+  throw new Error('This photo is too large. Try again a little further away.');
 }
