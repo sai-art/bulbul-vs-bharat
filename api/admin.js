@@ -1,8 +1,8 @@
-import { LANGUAGES, WORDS } from '../public/languages.js';
-import { EMOTIONS, LANGS, LINES, MIN_REPORT, TAKES, lineById, voiceFor } from '../lib/config.js';
+import { BY_HAND, LANGUAGES, WORDS } from '../public/languages.js';
+import { EMOTIONS, LANGS, LINES, MIN_REPORT, NARRATION, NARRATOR, TAKES, lineById, voiceFor } from '../lib/config.js';
 import { factsFrom, getClip, onlyKnownNumbers, removeClip, saveClip, stats, weakest } from '../lib/game.js';
 import { Stop, handler, limit, requireAdmin } from '../lib/http.js';
-import { perform, translate, wordsGiveAway, writeReport } from '../lib/sarvam.js';
+import { narrate, perform, translate, wordsGiveAway, writeReport } from '../lib/sarvam.js';
 import { isSaved, many, one } from '../lib/store.js';
 import { prepare } from '../lib/wav.js';
 
@@ -42,7 +42,7 @@ export default handler('POST', async (req) => {
     }
     if (action === 'remove') { const clip = await getClip(String(id)); if (clip) await removeClip(clip); return { ok: true }; }
     if (action === 'words' && Object.hasOwn(LANGS, lang)) {
-      if (LANGUAGES[lang].ui || lang === 'en') return { ok: true };
+      if (LANGUAGES[lang].ui || lang === 'en' || BY_HAND[lang]) return { ok: true };
       const keys = Object.keys(WORDS), done = {};
       for (let i = 0; i < keys.length; i += 5) await Promise.all(keys.slice(i, i + 5).map(async (k) => { done[k] = await translate(WORDS[k], 'en-IN', LANGS[lang].code); }));
       await one('SET', `words:${lang}`, JSON.stringify(done));
@@ -60,6 +60,20 @@ export default handler('POST', async (req) => {
       const clip = await saveClip({ line, emotion, src: 'bulbul', wav: made.wav, take });
       for (const o of old) await removeClip(o);
       return { ...clip };
+    }
+    if (action === 'narrate' && NARRATION[req.body.part]) {
+      const text = NARRATION[req.body.part], key = `narration:${req.body.part}`, saved = JSON.parse((await one('GET', key)) || 'null');
+      if (saved?.text === text && !req.body.again) return saved;
+      if (!process.env.TTS_MODEL) throw new Stop(503, 'Add TTS_MODEL in Vercel, then redeploy.');
+      const made = { text, audio: await narrate(text, NARRATOR) };
+      await one('SET', key, JSON.stringify(made));
+      return made;
+    }
+    // Clears practice guesses before launch. Voices and recordings stay.
+    if (action === 'reset' && req.body.confirm === 'RESET') {
+      const ids = (await allClips()).map((c) => c.id);
+      await one('DEL', 'tally', 'source', 'takes', 'votes', 'report', ...ids.flatMap((x) => [`clipvotes:${x}`, `voted:${x}`]));
+      return { ok: true };
     }
     if (action === 'report') {
       const s = await stats();
