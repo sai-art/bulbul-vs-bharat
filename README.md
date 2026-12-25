@@ -25,10 +25,12 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 
 1. **Try.** On the home page, tap a face and hear the AI say the same words with that feeling.
 2. **Play.** Hear a voice. Pick the feeling, then say who spoke: a real person or AI. One question at a time, in the player's own language.
-3. **Record.** Get a line and a feeling, record it, and send a friend a challenge link.
-4. **Results.** See the gap between people and the AI for each feeling and language.
-5. **Rematch.** Where people win, Bulbul tries the feeling again in two other ways. Players decide which way works.
-6. **Report and open data.** Sarvam 105B explains the results, and anyone can download every guess.
+3. **Rate.** Before the answer is shown, two quick taps: one rating (natural, clear, or well stressed, in rotation) and how sure the player is. Both can be skipped.
+4. **Say what gave it away.** After an AI voice, players tick the reasons: robotic sound, feeling not convincing, odd pauses, odd pronunciation, stress on the wrong word, too perfect, or something else.
+5. **Record.** Get a line and a feeling, record it, and send a friend a challenge link.
+6. **Bharat Voice Report Card.** Guesses, correct answers, ratings, reasons and confidence, for each language and feeling. Counts always show. A percentage appears after 10 guesses, with its likely range.
+7. **Rematch.** Where people win, Bulbul tries the feeling again in two other ways. Players decide which way works.
+8. **Report and open data.** Sarvam 105B explains the results, and anyone can download every guess.
 
 ## How Sarvam is used
 
@@ -53,9 +55,10 @@ flowchart LR
   end
   subgraph Game
     R[Player records the line] --> S[Saaras: what was said?] --> P2[Prism: is it the right line?]
-    G[Player guesses feeling and speaker]
+    G[Player guesses feeling and speaker, rates the voice, names what gave it away]
   end
   B --> D[(Voices and guesses)]
+  O[SUBESCO actors, CC BY 4.0] --> D
   P2 -->|yes| D
   D --> G --> D
   D --> M[Results: people and AI, by feeling and language] --> W[Sarvam 105B: written report]
@@ -78,11 +81,16 @@ The whole game, not only the voice, changes with the language. A language opens 
 
 We started collecting guesses on 25 December 2026. There is no finding yet: a feeling shows a result only after 10 guesses. The [open data](https://bulbul-vs-bharat.vercel.app/api/data) always has the current count.
 
+## A matched human baseline
+
+In Bengali, players also hear professional actors from [SUBESCO](https://doi.org/10.5281/zenodo.4526477), an open Bangla emotional speech corpus (CC BY 4.0). We use 24 clips: three sentences, four feelings, one woman and one man each. The AI acts the same sentences, and a sentence is played only when both versions exist, so the words never give the speaker away. These results have their own table, apart from everything else. Sources, clip ids, changes and limits are in [DATA.md](DATA.md).
+
 ## Limits
 
 - This is a public game, not a controlled study. Players choose to take part.
 - Room noise can hint that a clip is human. That affects "who spoke" more than the feeling.
 - The lines are neutral on purpose. An expressive voice does better when the words fit the feeling, so this is a hard test for Bulbul, and the same hard test for people.
+- The Bengali actors are from Bangladesh and the AI voice is Indian Bengali, so accent can hint at who is speaking. The corpus has no "confused" clips.
 - One Bulbul voice per language so far, so a result may describe that voice and not the whole model.
 - The game's wording was written with AI help. Lines and wording still need a check by native speakers in most languages.
 
@@ -101,4 +109,4 @@ Players confirm that they are 18 or older and agree before sending a recording. 
 
 ## Credits
 
-Code written with AI assistance (Claude). Typeface: Anek by Ek Type, SIL Open Font License.
+Human baseline: SUBESCO by Sadia Sultana, M. Shahidur Rahman, M. Reza Selim and M. Zafar Iqbal, CC BY 4.0. Code written with AI assistance (Claude). Typeface: Anek by Ek Type, SIL Open Font License.
