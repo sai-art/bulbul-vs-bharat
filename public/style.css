@@ -95,11 +95,24 @@ footer { color: var(--quiet); font-size: .95rem; width: min(100% - 32px, 620px);
 .under { text-align: center; margin: 0 0 4px; } .soon { margin: 10px 0 0; font-size: .95rem; }
 .why { margin-top: 30px; padding-top: 6px; border-top: 2px solid var(--mist); }
 .link { background: none; border: 0; padding: 10px 0; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; }
-.q { display: flex; gap: 10px; align-items: flex-start; } .q i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; font-style: normal; display: grid; place-items: center; font-size: 1rem; line-height: 1; } .q span { padding-top: 2px; }
-.q small, .two small { display: block; font-weight: 400; font-size: .9rem; color: var(--quiet); }
+.q small, .two small, .check small, dialog small, .chosen small { display: block; font-weight: 400; font-stretch: 100%; font-size: .92rem; line-height: 1.35; color: var(--quiet); }
 .qm { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--ink); font-size: 1rem; line-height: 1; }
 dialog { border: 0; border-radius: 22px; padding: 22px 24px; width: min(100% - 32px, 480px); color: var(--ink); } dialog::backdrop { background: rgba(22, 36, 59, .6); } dialog ol { padding-left: 1.3em; } dialog li { margin: 0 0 10px; padding-left: 4px; }
-@media (max-width: 380px) { header { gap: 2px 4px; padding-inline: 12px; } nav { margin-right: -4px; } nav button { padding-inline: 4px; font-size: .98rem; } .how { gap: 6px; } .how li { padding: 10px 7px; } .how span { font-size: .86rem; } .brand { font-size: 1.15rem; } .faces b { font-size: .84rem; } .two svg { width: 48px; } }
+/* Indian scripts stack marks above and below the letters, so they need taller lines and a little less size */
+html:not([lang=en]) h1 { line-height: 1.22; font-size: clamp(1.75rem, 7.6vw, 2.7rem); letter-spacing: 0; } html:not([lang=en]) h2 { line-height: 1.3; font-size: 1.5rem; }
+h1 span { display: inline-block; }
+.rowwrap { margin: -6px -16px 14px; } .rowwrap .langs { flex-wrap: nowrap; overflow-x: auto; padding: 4px 16px; scrollbar-width: none; } .rowwrap .langs::-webkit-scrollbar { display: none; } .langs button { flex: none; } .langs button:disabled { opacity: .4; cursor: default; }
+#try { background: var(--mist); border-radius: 20px; padding: 14px 12px 4px; margin: 14px 0 0; } #try h3 { margin: 0 0 10px 4px; } #try .note { margin: 8px 4px 10px; }
+#try .faces button[aria-pressed=true] .face { box-shadow: 0 0 0 4px var(--mist), 0 0 0 8px var(--ink); }
+.q { margin: 22px 0 14px; outline: 0; } .q small { margin-top: 2px; }
+.two { gap: 12px; } .two button { flex-direction: column; justify-content: center; text-align: center; padding: 14px 8px; font-size: 1.15rem; min-height: 150px; } .two svg { width: 92px; height: 100px; }
+.chosen { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; border: 0; background: var(--mist); border-radius: 30px; padding: 6px 18px 6px 6px; margin: 16px 0 0; min-height: 52px; text-align: left; line-height: 1.2; } .chosen .face { width: 44px; flex: none; } .chosen i { font-style: normal; } .chosen.still { margin: 0 0 12px; font-size: 1.2rem; } .chosen.still .face { width: 56px; }
+.answer { list-style: none; margin: 0 0 14px; padding: 0; } .answer li { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 18px; background: #e2f6ec; margin: 0 0 8px; } .answer li.no { background: #ffe9e6; } .answer svg { width: 58px; height: 62px; flex: none; } .answer span { flex: 1; min-width: 0; line-height: 1.25; } .answer b { display: block; font-size: 1.25rem; } .answer small { display: block; font-size: .95rem; } .answer i { font: 800 1.7rem/1 system-ui, sans-serif; } .answer.slim li { background: var(--mist); } .answer.slim i { font: 800 1.35rem/1 Anek, sans-serif; } .answer.slim svg { width: 44px; height: 48px; }
+.score { font-size: 5.4rem; line-height: 1; font-weight: 800; font-stretch: 78%; margin: 0 0 10px; } .score span { font-size: 2rem; } main progress { width: 100%; height: 16px; accent-color: var(--ink); }
+@media (max-width: 899px) { .stay { position: sticky; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 2; } }
+#try .faces .face { margin-bottom: 11px; } #try .faces button[aria-pressed=true] .face { box-shadow: 0 0 0 3px var(--mist), 0 0 0 6px var(--ink); }
+@media (max-width: 480px) { html:not([lang=en]) .brand { white-space: normal; width: min-content; min-width: 4.2em; font-size: 1.12rem; } html:not([lang=en]) nav button { padding-inline: 7px; font-size: 1rem; } html:not([lang=en]) .faces b { font-size: .88rem; } html[lang=ml] .faces b { font-size: .76rem; } body.home #actor { height: 190px; min-height: 0; } .lead { font-size: 1.1rem; } }
+@media (max-width: 380px) { header { gap: 2px 4px; padding-inline: 12px; } nav { margin-right: -4px; } nav button, html:not([lang=en]) nav button { padding-inline: 4px; font-size: .92rem; } .how { gap: 6px; } .how li { padding: 10px 7px; } .how span { font-size: .86rem; } .brand { font-size: 1.05rem; } .faces b { font-size: .84rem; } }
 @media (min-width: 900px) {
   body.staged { display: grid; grid-template: auto 1fr auto / 46vw 1fr; min-height: 100vh; }
   body.staged header { grid-column: 1 / 3; grid-row: 1; padding-inline: 28px; }
@@ -107,5 +120,6 @@ dialog { border: 0; border-radius: 22px; padding: 22px 24px; width: min(100% - 3
   body.staged #show #actor { height: 74vh; margin-top: 18vh; } body.staged #bubble { top: 12vh; font-size: 1.35rem; padding: 10px 22px; }
   body.staged main, body.staged footer { grid-column: 2; width: min(100% - 80px, 600px); } body.staged main { padding-top: 5vh; }
   nav button { padding-inline: 14px; }
+  .rowwrap { margin-inline: 0; } .rowwrap .langs { flex-wrap: wrap; padding-inline: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

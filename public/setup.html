@@ -7,23 +7,25 @@ input[type=password]{width:100%;min-height:52px;padding:8px 14px;border:2px soli
 <body><header><a class="brand" href="/">Bulbul vs Bharat</a><span>Setup, for the owner only</span></header>
 <main><h1>Set up the voices</h1><form id="f"><label for="c">Admin code: the ADMIN_CODE you made up in Vercel</label><input id="c" type="password" autocomplete="current-password" required><button class="go">Open setup</button></form><p id="m" role="status"></p><progress id="p" hidden></progress><div id="out"></div></main>
 <script type="module">
-import { BY_HAND, LANGUAGES, WORDS } from '/languages.js';
+import { ABOUT, LANGUAGES } from '/languages.js';
 import { makeDemo } from '/demo.js';
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)], esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let code = '', st, open = new Set();
 const say = (t, bad) => { $('#m').textContent = t; $('#m').className = bad ? 'msg' : ''; };
 async function api(body) { let r; try { r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-code': /^[\x21-\x7e]+$/.test(code) ? code : '-' }, body: JSON.stringify(body) }); } catch { throw new Error('No internet connection.'); } const o = await r.json().catch(() => ({ error: 'The site took too long to answer. Press the button again.' })); if (!r.ok) throw new Error(o.error); return o; }
 const made = (l, e, take = 0) => st.clips.find((c) => c.src === 'bulbul' && c.line === l && c.emotion === e && (c.take || 0) === take);
-const jobsFor = (lang) => { const js = []; if (lang !== 'en' && !LANGUAGES[lang].ui && !BY_HAND[lang] && !st.words[lang]) js.push({ action: 'words', lang });
-  for (const l of st.lines.filter((x) => x.lang === lang)) js.push(...(l.check ? voices(l) : [{ action: 'check', lineId: l.id, line: l }])); return js; };
+// Line 1 of every language comes first, so that every language opens to players as early as possible.
+const jobsFor = (lang) => st.lines.filter((x) => x.lang === lang).flatMap((l, i) => (l.check ? voices(l) : [{ action: 'check', lineId: l.id, line: l }]).map((j) => ({ ...j, order: i })))
+  .concat(lang !== 'en' && !LANGUAGES[lang].ui && !st.words[lang] ? [{ action: 'words', lang, order: 9 }] : []);
 const voices = (l, take = 0, only) => (l.check && !l.check.neutral ? [] : st.emotions.filter((e) => (!only || e === only) && !made(l.id, e, take)).map((emotion) => ({ action: 'voice', lineId: l.id, emotion, take })));
 async function runJobs(jobs, name) {
-  $$('#out button').forEach((b) => { b.disabled = true; }); const bar = $('#p'); bar.hidden = false; let done = 0, bad = null; const q = [...jobs];
+  $$('#out button').forEach((b) => { b.disabled = true; }); const bar = $('#p'); bar.hidden = false; let done = 0, bad = null, row = 0, left = 0; const q = [...jobs].sort((a, b) => a.order - b.order);
   const paint = () => { bar.max = done + q.length + 1; bar.value = done; say(`${name}: ${done} done, ${q.length} waiting. Keep this page open.`); };
-  const worker = async () => { while (q.length && !bad) { const { line, ...j } = q.shift(); paint(); try { const o = await api(j); if (j.action === 'check') { line.check = o; q.push(...voices(line)); } done++; } catch (e) { bad = e; } } };
+  const worker = async () => { while (q.length && !bad) { const job = q.shift(), { line, order, tries = 0, ...j } = job; paint(); try { const o = await api(j); if (j.action === 'check') { line.check = o; q.push(...voices(line).map((v) => ({ ...v, order }))); q.sort((a, b) => a.order - b.order); } done++; row = 0; }
+    catch (e) { row++; if (/key|credits have run out|switched on|does not know/i.test(e.message) || row > 5) { bad = e; q.unshift(job); } else if (tries < 2) { q.push({ ...job, tries: tries + 1 }); await new Promise((r) => setTimeout(r, 5000)); } else left++; } } };
   await Promise.all([worker(), worker(), worker()]); bar.hidden = true;
   try { await load(); } catch (e) { bad ||= e; }
-  if (bad) say(`Stopped after ${done}. Nothing is lost. ${bad.message}`, true); else say(`${name}: finished. Listen to the voices before you invite players.`);
+  if (bad) say(`Stopped after ${done}. Nothing is lost. ${bad.message}`, true); else if (left) say(`${name}: ${done} done, ${left} still missing. Press the button again to fill them.`, true); else say(`${name}: finished. Listen to the voices before you invite players.`);
 }
 async function load() {
   st = await api({ action: 'status' }); $('#f').hidden = true;
@@ -33,7 +35,7 @@ async function load() {
   <button class="go" id="one" ${allReady ? '' : 'disabled'}>1. Test with one English line</button><button class="quiet" id="all" ${allReady ? '' : 'disabled'}>2. Prepare every language</button>
   <h2 style="margin-top:28px">Languages</h2>${Object.entries(LANGUAGES).map(([k, v]) => { const ls = lines.filter((l) => l.lang === k), n = clips.filter((c) => c.lang === k && c.src === 'bulbul').length;
     return `<details data-d="${k}" ${open.has(k) ? 'open' : ''}><summary>${v.english}: ${n} voices</summary><button class="quiet" data-lang="${k}" ${allReady ? '' : 'disabled'}>Prepare ${v.english}</button>
-    ${st.words[k] && !BY_HAND[k] ? `<h3>Instructions, written by Sarvam Translate</h3><p class="note">Ask someone who reads ${v.english} to check these.</p>${Object.entries(WORDS).map(([w, en]) => `<p>${esc(st.words[k][w])}<br><small class="note">${esc(en)}</small></p>`).join('')}` : ''}
+    ${st.words[k] ? `<h3>How it works, written by Sarvam Translate</h3><p class="note">Ask someone who reads ${v.english} to check these.</p>${Object.entries(ABOUT).map(([w, en]) => `<p>${esc(st.words[k][w])}<br><small class="note">${esc(en)}</small></p>`).join('')}` : ''}
     ${ls.map((l) => `<h3>${esc(l.text)}</h3><p class="note">${l.check ? `Back in English: “${esc(l.check.english)}”. ${l.check.neutral ? 'The words alone do not give a feeling away.' : `The words already suggest ${esc(l.check.emotion)}, so this line is not used.`}` : 'Not checked yet.'} Voice: ${esc(l.voice)}.</p>
       ${emotions.map((e) => [0, 1, 2].filter((x) => !x || made(l.id, e, x)).map((x) => { const c = made(l.id, e, x); return `<div class="r"><span>${e}${x ? ` (${st.takes[x]})` : ''}</span>${c ? `<audio controls preload="none" src="/api/audio?id=${c.id}"></audio>` : '<span class="note">No voice yet</span>'}<button class="quiet" data-l="${l.id}" data-e="${e}" data-t="${x}" ${allReady ? '' : 'disabled'}>${c ? 'Make again' : 'Make'}</button></div>`; }).join('')).join('')}`).join('')}</details>`; }).join('')}
   <h2 style="margin-top:28px">Rematch</h2><p>${st.weakest.length ? `Bulbul is weakest at ${st.weakest.map((w) => `${w.emotion} in ${LANGUAGES[w.lang].english}`).join(', ')}. A rematch makes two new versions of each, and players decide which works.` : 'This opens when players have guessed enough to show where Bulbul is weak.'}</p><button class="quiet" id="rematch" ${st.weakest.length ? '' : 'disabled'}>Start a rematch</button>
