@@ -139,7 +139,7 @@ export class Stage {
     r.setPixelRatio(ratio); r.shadowMap.enabled = shadows; r.shadowMap.type = T.PCFShadowMap;
     const s = this.scene = new T.Scene();
     this.cam = new T.PerspectiveCamera(20, 1, .1, 60);
-    s.add(new T.HemisphereLight(0xffffff, 0x9db0cf, 1.6)); const key = new T.DirectionalLight(0xfff1dc, 2.0); key.position.set(-2.6, 3.6, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -4 }); key.shadow.radius = 5; key.shadow.bias = -.0004; key.shadow.normalBias = .03;
+    s.add(new T.HemisphereLight(0xffffff, 0xbccbe0, 1.6)); const key = new T.DirectionalLight(0xfff1dc, 2.0); key.position.set(-2.6, 3.6, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -4 }); key.shadow.radius = 5; key.shadow.bias = -.0004; key.shadow.normalBias = .03;
     const rim = this.rim = new T.DirectionalLight(0xffffff, 1.6); rim.position.set(3.4, 2, -4); s.add(key, rim);
     this.pod = new T.Group(); const p1 = mesh(new T.CylinderGeometry(1.25, 1.25, 7, 72), WHITE, 0, -6.42, 0), p2 = mesh(new T.CylinderGeometry(1.31, 1.31, .16, 72), INK, 0, -3.0, 0); this.pod.add(p1, p2); s.add(this.pod);
     this.rings = [0, 1, 2].map(() => { const o = ring(1, .022, new T.MeshBasicMaterial({ color: WHITE, transparent: true, opacity: 0 })); o.castShadow = o.receiveShadow = false; o.position.z = -1; s.add(o); return o; });

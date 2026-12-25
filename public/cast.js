@@ -91,7 +91,7 @@ export class Actor {
   /** A slow phone first gets a lighter picture, then the flat one. */
   watch(dt) {
     if (!this.stage || this.forced || this.away || document.hidden) return;
-    this.seen.push(dt); if (this.seen.length < 50) return; const mid = this.seen.sort((a, b) => a - b)[25]; this.seen = [];
+    this.seen.push(dt); if (this.seen.length < 20) return; const mid = this.seen.sort((a, b) => a - b)[10]; this.seen = [];
     if (mid > .036 && !this.light) { this.light = true; this.stage.lighter(); } else if (mid > .045) this.leave();
   }
   /** Someone tapped the character. */
@@ -137,7 +137,6 @@ export async function enter3d(actor, panel, onPictures) {
   const ask = new URLSearchParams(location.search).get('3d'), note = (v) => { try { v ? sessionStorage.setItem('3d', v) : sessionStorage.removeItem('3d'); } catch { /* private mode */ } };
   let stuck = false; try { stuck = sessionStorage.getItem('3d') === 'starting'; } catch { /* private mode */ }
   // If the page was closed or reloaded while 3D was starting, this phone keeps the flat cast.
-  if (ask !== '1') return false;
   if (ask === '0' || (ask !== '1' && (stuck || calm.matches || navigator.connection?.saveData || (navigator.deviceMemory || 8) < 3))) return false;
   try {
     note('starting'); const { Stage, portraits } = await import('/stage3d.js'), canvas = document.createElement('canvas'); canvas.className = 'stage'; canvas.setAttribute('aria-hidden', 'true');
