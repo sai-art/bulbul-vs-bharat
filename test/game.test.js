@@ -5,6 +5,7 @@ import { server } from './dev-server.js';
 import { calls, installMock, mock, tone } from './mock.js';
 import { factsFrom, onlyKnownNumbers, range, verdict, weakest } from '../lib/game.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '../public/languages.js';
+import { BASELINE, isRow } from '../lib/baseline.js';
 import { explain } from '../api/admin.js';
 import { EMOTIONS, LANGS, LINES } from '../lib/config.js';
 import { prepare, readWav } from '../lib/wav.js';
@@ -20,7 +21,7 @@ after(() => server.close());
 test('every line is complete and every language has the same number of base lines', () => {
   assert.equal(new Set(LINES.map((l) => l.id)).size, LINES.length);
   for (const l of LINES) assert.ok(LANGS[l.lang] && l.text);
-  for (const l of Object.keys(LANGS).filter((x) => LANGS[x].stt === 'transcribe')) assert.equal(LINES.filter((x) => x.lang === l).length, 4);
+  for (const l of Object.keys(LANGS).filter((x) => LANGS[x].stt === 'transcribe')) assert.equal(LINES.filter((x) => x.lang === l && !x.matched).length, 4);
 });
 test('the page and the server know the same languages and feelings', () => {
   assert.deepEqual(Object.keys(LANGUAGES), Object.keys(LANGS)); assert.deepEqual(FEELINGS, EMOTIONS);
@@ -132,7 +133,7 @@ test('a rematch keeps the first voice, changes the delivery and is scored on its
   assert.deepEqual(r.takes.map((x) => x.share), [0.3, 0.8]);
 });
 test('open data has no player ids', async () => {
-  const text = await (await fetch(base + '/api/data')).text(); assert.match(text, /^clip,line,lang,src,take,emotion,guess,saysHuman,at\n/); assert.doesNotMatch(text, /[a-f0-9]{32}/);
+  const text = await (await fetch(base + '/api/data')).text(); assert.match(text, /^clip,line,lang,src,take,emotion,guess,saysHuman,at,sure,question,rating,from\n/); assert.doesNotMatch(text, /[a-f0-9]{32}/);
 });
 test('the report is refused early, and thrown away if it invents a number', async () => {
   assert.equal(onlyKnownNumbers('Bulbul reached 71 percent.', { a: 70 }), false); assert.equal(onlyKnownNumbers('Sarvam 105B saw 70 percent.', { a: 70 }), true);
@@ -157,6 +158,42 @@ test('practice guesses can be cleared only on purpose, and voices stay', async (
 });
 test('setup errors tell the owner what to do', () => {
   assert.match(explain({ sarvam: 404, path: '/text-to-speech', message: 'x' }), /TTS_MODEL/); assert.match(explain({ sarvam: 422, path: '/text-to-speech', message: 'x' }), /not switched on/); assert.match(explain({ sarvam: 402, message: 'x' }), /credits/); assert.match(explain({ setup: true, message: 'TTS_MODEL is not set' }), /redeploy/);
+});
+test('confidence, one blind rating and the reasons are counted once, and a note stays private', async () => {
+  const [, c] = await admin({ action: 'voice', lineId: 'od-who', emotion: 'sad' }), s = sid(), of = async () => (await send('/api/stats'))[1];
+  assert.equal((await send('/api/why', { id: c.id, session: s, reasons: ['robotic'] }))[1].counted, false); // no guess yet
+  await send('/api/vote', { id: c.id, session: s, guess: 'sad', saysHuman: true, sure: true, rate: ['natural', 'partly'] });
+  await send('/api/vote', { id: c.id, session: sid(), guess: 'sad', saysHuman: false, sure: 'maybe', rate: ['natural', 'rubbish'] }); // odd extras are ignored, the guess counts
+  assert.equal((await send('/api/why', { id: c.id, session: s, reasons: ['robotic', 'pauses', 'made-up'], note: 'private words' }))[1].counted, true);
+  assert.equal((await send('/api/why', { id: c.id, session: s, reasons: ['robotic'] }))[1].counted, false);
+  assert.equal((await send('/api/why', { id: c.id, session: s, reasons: ['made-up'] }))[0], 400);
+  const now = await of(), od = now.card;
+  assert.deepEqual(od.ratings.od.bulbul.natural, [0, 1, 0]); assert.deepEqual(od.sure.od.bulbul.sure, { n: 1, felt: 1, knew: 0 }); assert.equal(od.sure.od.bulbul.unsure.n, 0);
+  assert.equal(od.reasons.od.bulbul.people, 1); assert.equal(od.reasons.od.bulbul.robotic, 1); assert.equal(now.langs.od.bulbul.n, 2); assert.equal(now.langs.od.bulbul.asHuman, 1);
+  assert.doesNotMatch(JSON.stringify(now), /private words/); assert.doesNotMatch(await (await fetch(base + '/api/data')).text(), /private words/);
+  assert.equal((await admin({ action: 'status' }))[1].notes[0].note, 'private words');
+});
+test('the open human baseline is taken once, checked by its label, and played only next to the same words by AI', async () => {
+  assert.equal(BASELINE.length, 24); assert.equal(new Set(BASELINE.map((b) => b.key)).size, 24); assert.ok(new Set(BASELINE.map((b) => b.sex + b.speaker)).size >= 10);
+  const one = BASELINE.find((b) => b.sex === 'M' && b.speaker === 1 && b.sentence === 7 && b.emotion === 'happy'); assert.equal(one.row, 3760); // checked against the live corpus
+  assert.ok(isRow(one, 'M_01_ANYNAME_S_7_HAPPY_1')); assert.ok(!isRow(one, 'M_01_ANYNAME_S_7_SAD_1')); assert.ok(!isRow(one, 'F_01_ANYNAME_S_7_HAPPY_1'));
+  const real = globalThis.fetch; let wrong = true;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url); if (!u.includes('huggingface.co')) return real(url, init);
+    if (u.includes('/rows?')) { const b = BASELINE.find((x) => u.endsWith('offset=' + x.row)); return new Response(JSON.stringify({ rows: [{ row: { text: wrong ? 'F_09_X_S_1_SAD_1' : `${b.sex}_${String(b.speaker).padStart(2, '0')}_X_S_${b.sentence}_${b.emotion.toUpperCase()}_1`, audio: [{ src: 'https://datasets-server.huggingface.co/a.wav' }] } }] })); }
+    return new Response(tone());
+  };
+  assert.equal((await send('/api/baseline'))[1].have, 0); wrong = false;
+  let r; for (let i = 0; i < 9; i++) [, r] = await send('/api/baseline'); globalThis.fetch = real;
+  assert.deepEqual(r, { have: 24, of: 24 });
+  const people = (await admin({ action: 'status' }))[1].clips.filter((c) => c.from === 'subesco'); assert.equal(people.length, 24);
+  const played = async () => { const s = sid(), seen = []; for (;;) { const [, x] = await send(`/api/round?lang=bn&session=${s}`); if (x.done) return seen; seen.push(x.id); await send('/api/vote', { id: x.id, session: s, guess: 'sad', saysHuman: false }); } };
+  assert.ok(!(await played()).some((id) => people.some((p) => p.id === id)));
+  assert.equal((await admin({ action: 'voice', lineId: 'bn-s7', emotion: 'confused' }))[0], 400);
+  await admin({ action: 'voice', lineId: 'bn-s7', emotion: 'happy' });
+  const seen = await played(); assert.equal(people.filter((p) => seen.includes(p.id)).length, 2); assert.ok(people.filter((p) => seen.includes(p.id)).every((p) => p.line === 'bn-s7' && p.emotion === 'happy'));
+  const m = (await send('/api/stats'))[1].card.matched; assert.equal(m.human.n, 2); assert.equal(m.bulbul.n, 1);
+  for (let i = 0; i < 20; i++) assert.doesNotMatch((await send('/api/line?lang=bn'))[1].id, /^bn-s\d/);
 });
 test('no winner is named when the ranges overlap', () => {
   const s = (r, n) => ({ share: r / n, range: range(r, n) });
