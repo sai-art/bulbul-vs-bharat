@@ -143,3 +143,19 @@ h1 span { display: inline-block; }
 }
 @media (max-width: 480px) { .brand { white-space: normal; width: min-content; min-width: 4.2em; font-size: 1.12rem; } }
 @media (max-width: 380px) { html:not([lang=en]) .faces b { font-size: .78rem; } html[lang=ml] .faces b { font-size: .68rem; } }
+
+/* Three steps on the home page */
+.steps { list-style: none; counter-reset: s; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 4px; padding: 0; font-weight: 700; } .steps li { counter-increment: s; display: flex; align-items: center; gap: 7px; line-height: 1.2; }
+.steps li::before { content: counter(s); flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font: 800 .95rem/1 Anek, sans-serif; }
+/* Two quick taps before the answer */
+.said { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; } .said .chosen.still { margin: 0; font-size: 1rem; } .said .chosen.still .face { width: 40px; } .said .chosen svg:not(.face) { width: 38px; height: 42px; flex: none; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .pick.three { grid-template-columns: repeat(3, 1fr); }
+.pick button { min-height: 58px; padding: 6px 8px; border: 3px solid transparent; border-radius: 16px; background: var(--mist); font-weight: 700; line-height: 1.15; min-width: 0; overflow-wrap: anywhere; } .pick small { display: block; font-weight: 400; font-size: .88rem; color: var(--quiet); }
+.pick button[aria-pressed=true] { border-color: var(--ink); background: var(--sky); } #skip { display: block; margin: 16px auto 0; min-height: 44px; padding: 4px 12px; }
+.whybox { background: var(--mist); border-radius: 20px; padding: 14px; margin: 0 0 4px; } .whybox h3 { margin: 0 0 10px; } .whybox h3 small { display: block; font-weight: 400; font-size: .92rem; color: var(--quiet); }
+.ticks { display: flex; flex-wrap: wrap; gap: 8px; } .ticks button { min-height: 44px; padding: 6px 14px; border: 2px solid var(--line); border-radius: 22px; background: #fff; font-weight: 600; line-height: 1.2; text-align: left; } .ticks button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+#note { width: 100%; min-height: 48px; margin-top: 12px; padding: 8px 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; } #more .quiet { margin-bottom: 0; background: #fff; }
+/* Report card */
+.card { border-top: 2px solid var(--mist); margin-top: 26px; padding-top: 20px; } .tab { overflow-x: auto; } .card table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.card th, .card td { padding: 9px 10px 9px 0; border-bottom: 2px solid var(--mist); text-align: left; vertical-align: top; line-height: 1.3; } .card thead th { font-size: .92rem; color: var(--quiet); font-weight: 600; } .card tbody th { font-weight: 600; } .card .n { text-align: right; padding-right: 0; padding-left: 10px; } .card small { font-weight: 400; color: var(--quiet); font-size: .9rem; } .card tbody th small { display: block; }
+.card details { padding: 10px 0; } .card summary { font-weight: 600; cursor: pointer; min-height: 32px; }

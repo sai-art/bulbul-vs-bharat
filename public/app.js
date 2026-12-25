@@ -1,5 +1,6 @@
 import { Actor, COLOURS, face, portrait } from '/cast.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '/languages.js';
+import { reportCard } from '/report.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = $('#main'), actor = new Actor($('#actor')), flood = $('#flood'), bubble = $('#bubble');
@@ -9,6 +10,8 @@ const session = box.get('session') || [...crypto.getRandomValues(new Uint8Array(
 box.set('session', session);
 
 const NAMES = { happy: 'Happy', sad: 'Sad', angry: 'Angry', fear: 'Scared', confused: 'Confused' };
+/** The reasons the server counts, and the words shown for them. */
+const REASONS = { robotic: 'robotic', feeling: 'feelingOff', pauses: 'pauses', words: 'words', emphasis: 'emphasis', perfect: 'perfect', other: 'other' };
 const known = (l) => (Object.hasOwn(LANGUAGES, l || '') ? l : null);
 // First visit: the phone's own language if the game has it, otherwise English. The language button is on every screen.
 const mine = () => (navigator.languages || []).map((l) => l.slice(0, 2).toLowerCase().replace(/^or$/, 'od')).find(known);
@@ -110,6 +113,7 @@ const example = async (l) => (examples[l] ||= await api('sample?lang=' + l));
 async function home() {
   nav(''); view = home;
   show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button></div><h1><span>${t('head1')}</span> <span>${t('head2')}</span></h1><p class="lead">${t('lead')}</p>
+    <ol class="steps">${['step1', 'step2', 'step3'].map((k) => `<li>${t(k)}</li>`).join('')}</ol>
     <section id="try" hidden><h3>${t('tryIt')}</h3><div class="faces" role="group" aria-label="${t('tryIt')}">${FEELINGS.map((e) => `<button data-e="${e}" aria-pressed="false">${face(e)}${feel2(e)}</button>`).join('')}</div><p class="note" id="tryNote">${t('tryNote')}</p></section>
     <button class="go stay" id="g">${t('play')}</button><p class="note under">${t('free')}</p>
     <button class="quiet" id="a">${t('recordToo')}</button>
@@ -161,27 +165,50 @@ async function guess() {
   const second = () => {
     ask.innerHTML = `<button class="chosen" id="back" aria-label="${t('you')}: ${feel(e)}">${face(e)}<span>${t('you')}: <b>${feel(e)}</b></span><i aria-hidden="true">✎</i></button><h2 class="q" tabindex="-1">${two('whoQ')}</h2><div class="two" role="group" aria-label="${t('whoQ')}"><button data-h="1">${portrait('person', 'still')}<span>${two('person')}</span></button><button data-h="0">${portrait('bulbul', 'still')}<span>AI<small>Bulbul</small></span></button></div>`;
     $('.q', ask).focus({ preventScroll: true }); ask.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); $('#back').onclick = first;
-    $$('[data-h]', ask).forEach((b) => { b.onclick = async () => {
-      const h = b.dataset.h === '1'; navigator.vibrate?.(8); $$('[data-h]', ask).forEach((x) => { x.disabled = true; }); b.setAttribute('aria-pressed', 'true');
-      try { const v = await api('vote', { id: r.id, session, guess: e, saysHuman: h }); if (now === screen) reveal(clip, e, h, v); } catch (x) { if (now === screen) { fail(x); second(); } }
-    }; });
+    $$('[data-h]', ask).forEach((b) => { b.onclick = () => { navigator.vibrate?.(8); third(b.dataset.h === '1'); }; });
+  };
+  // Two quick taps before the answer is shown, so the answer cannot colour them. Both can be skipped.
+  const third = (h) => {
+    const q = ['natural', 'clear', 'stress'][Math.floor(Math.random() * 3)], said = {};
+    ask.innerHTML = `<div class="said"><span class="chosen still">${face(e)}<b>${feel(e)}</b></span><span class="chosen still">${portrait(h ? 'person' : 'bulbul', 'still')}<b>${h ? t('person') : 'AI'}</b></span></div>
+      <h2 class="q" tabindex="-1">${two(q)}</h2><div class="pick three" role="group" aria-label="${t(q)}">${['yes', 'partly', 'no'].map((k) => `<button data-r="${k}" aria-pressed="false">${two(k)}</button>`).join('')}</div>
+      <h2 class="q">${two('sureQ')}</h2><div class="pick" role="group" aria-label="${t('sureQ')}">${['sure', 'unsure'].map((k) => `<button data-s="${k}" aria-pressed="false">${two(k)}</button>`).join('')}</div>
+      <button class="link" id="skip">${t('skip')}</button>`;
+    $('.q', ask).focus({ preventScroll: true }); ask.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+    const done = async () => {
+      $$('button', ask).forEach((x) => { x.disabled = true; });
+      try { const v = await api('vote', { id: r.id, session, guess: e, saysHuman: h, sure: said.sure, rate: said.rate && [q, said.rate] }); if (now === screen) reveal(clip, e, h, v, r.id); } catch (x) { if (now === screen) { third(h); fail(x); } }
+    };
+    const tap = (set, key, value) => $$(`[data-${set}]`, ask).forEach((b) => { b.onclick = () => { navigator.vibrate?.(8); said[key] = value(b); $$(`[data-${set}]`, ask).forEach((x) => x.setAttribute('aria-pressed', x === b)); if (said.rate && said.sure !== undefined) done(); }; });
+    tap('r', 'rate', (b) => b.dataset.r); tap('s', 'sure', (b) => b.dataset.s === 'sure'); $('#skip').onclick = done;
   };
   first();
 }
-function reveal(clip, e, h, v) {
+function reveal(clip, e, h, v, id) {
   const felt = e === v.emotion, human = v.source === 'human', knew = h === human;
   run.push({ felt, knew, human, emotion: v.emotion });
   const row = (art, label, truth, ok, said) => `<li class="${ok ? 'yes' : 'no'}">${art}<span><small>${label}</small><b>${truth}</b>${ok ? '' : `<small>${t('you')}: ${said}</small>`}</span><i aria-hidden="true">${ok ? '✓' : '✗'}</i></li>`;
   show(`${dotsDone()}<h1>${t(felt && knew ? 'both' : felt || knew ? 'one' : 'none')}</h1><ul class="answer">${row(face(v.emotion), t('feeling'), feel(v.emotion), felt, feel(e))}${row(portrait(human ? 'person' : 'bulbul', 'still'), t('speaker'), human ? t('person') : 'AI', knew, h ? t('person') : 'AI')}</ul>
     ${v.crowd.total > 1 ? `<p class="note">${t('others')}: ${v.crowd.right} / ${v.crowd.total}</p>` : ''}
-    <button class="go" id="n">${t(run.length < 5 ? 'next' : 'see')}</button><h3>${t('again')}</h3>${playBtn('v', UI[ui()].again)}${v.other ? `<div id="cmp"><h3>${t(human ? 'cmpAi' : 'cmpPerson')}</h3>${playBtn('o', UI[ui()][human ? 'cmpAi' : 'cmpPerson'])}</div>` : ''}`);
+    ${v.from === 'subesco' ? '<p class="note">Voice: a professional actor, from the open SUBESCO corpus, <a href="https://doi.org/10.5281/zenodo.4526477">CC BY 4.0</a>.</p>' : ''}
+    ${!human || !h ? `<section id="why" class="whybox"><h3>${two('whyQ')}</h3><div class="ticks">${Object.entries(REASONS).map(([k, w]) => `<button data-w="${k}" aria-pressed="false">${t(w)}</button>`).join('')}</div><div id="more" hidden><input id="note" maxlength="200" placeholder="${t('note')}" aria-label="${t('note')}"><button class="quiet" id="tell">${t('sendWhy')}</button></div></section>` : ''}
+    <button class="go stay" id="n">${t(run.length < 5 ? 'next' : 'see')}</button><h3>${t('again')}</h3>${playBtn('v', UI[ui()].again)}${v.other ? `<div id="cmp"><h3>${t(human ? 'cmpAi' : 'cmpPerson')}</h3>${playBtn('o', UI[ui()][human ? 'cmpAi' : 'cmpPerson'])}</div>` : ''}`);
   const me = human ? 'person' : 'bulbul', other = human ? 'bulbul' : 'person', here = screen;
   actor.set(me, v.emotion, `${human ? 'A person' : 'The AI'} acting ${NAMES[v.emotion].toLowerCase()}`); paint(v.emotion);
   if (felt && knew) burst(COLOURS[v.emotion]); navigator.vibrate?.(felt ? [15, 60, 25] : 30);
   main.focus({ preventScroll: true });
   player($('#v'), clip, () => actor.set(me, v.emotion));
   if (v.other) sound.load(v.other).then((c) => { if (here === screen) player($('#o'), c, () => actor.set(other, v.emotion)); }).catch(() => { if (here === screen) $('#cmp').hidden = true; });
-  $('#n').onclick = run.length < 5 ? guess : finish;
+  let told = false;
+  /** Sends the ticks once: with the Send button, or quietly when the player moves on. */
+  const tell = async () => {
+    const reasons = $$('[data-w][aria-pressed=true]').map((b) => b.dataset.w); if (told || !reasons.length) return; told = true;
+    const box = $('#why'), note = $('#note').value; if (box) box.innerHTML = `<p class="note" role="status" style="margin:0">${t('thanks')}</p>`;
+    try { await api('why', { id, session, reasons, note }); } catch { /* the guess itself is already counted */ }
+  };
+  $$('[data-w]').forEach((b) => { b.onclick = () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); $('#more').hidden = !$('[data-w][aria-pressed=true]'); }; });
+  if ($('#tell')) $('#tell').onclick = tell;
+  const on = run.length < 5 ? guess : finish; $('#n').onclick = () => { tell(); on(); };
 }
 const dotsDone = () => `<div class="dots" role="img" aria-label="${run.length} / 5">${[0, 1, 2, 3, 4].map((i) => `<i ${run[i] ? `style="background:${COLOURS[run[i].emotion]}"` : ''}></i>`).join('')}</div>`;
 function finish() {
@@ -276,7 +303,7 @@ async function map(which = 'all') {
     ${v.bulbul.thoughtHuman === null ? '' : `<p>Listeners took the AI for a real person ${pct(v.bulbul.thoughtHuman)}% of the time.</p>`}
     ${s.rematches.length ? `<h2 style="margin-top:28px">Rematches</h2><p>When people win a feeling, the AI tries it again in other ways. Your guesses decide which way works.</p>${s.rematches.map((r) => { const best = r.takes.every((x) => x.share !== null) ? r.takes.reduce((a, b) => (b.share > a.share ? b : a)) : null; return `<div class="gap">${face(r.emotion)}<h3>${NAMES[r.emotion]}, ${LANGUAGES[r.lang].english}</h3><p class="note" style="margin:0">${r.takes.map((x) => `${x.name}: ${x.share === null ? `needs ${s.minGuesses - x.n}` : pct(x.share) + '%'}`).join('. ')}.${best ? ` Leading: ${best.name}.` : ''}</p></div>`; }).join('')}` : ''}
     ${s.report ? `<div class="report"><h3 style="margin-top:0">What the guesses say</h3>${s.report.text.split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join('')}<p class="note">Written by Sarvam 105B from ${s.report.guesses} guesses.</p></div>` : ''}
-    <button class="go" id="g">${t('play')}</button>${picker(true)}<p class="note" style="margin-top:14px">This is a public game, not a controlled study. <a href="/api/data">Download every guess</a> as open data, with no names and no audio.</p>`, false);
+    <button class="go" id="g">${t('play')}</button>${picker(true)}${reportCard(s, which)}<p class="note" style="margin-top:14px">This is a public game, not a controlled study. <a href="/api/data">Download every guess</a> as open data, with no names and no audio.</p>`, false);
   requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-l]', main).forEach((x) => { x.style.left = x.dataset.l + '%'; if (x.dataset.w) x.style.width = x.dataset.w + '%'; })));
   $('#lang').value = which; $('#lang').onchange = (e) => map(e.target.value); $('#g').onclick = startGuess;
 }
