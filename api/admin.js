@@ -1,4 +1,5 @@
 import { ABOUT, LANGUAGES } from '../public/languages.js';
+import { perDay } from '../lib/agents.js';
 import { EMOTIONS, LANGS, LINES, MIN_REPORT, NARRATION, NARRATOR, TAKES, lineById, voiceFor } from '../lib/config.js';
 import { factsFrom, getClip, onlyKnownNumbers, removeClip, saveClip, stats, weakest } from '../lib/game.js';
 import { Stop, handler, limit, requireAdmin } from '../lib/http.js';
@@ -37,7 +38,8 @@ export default handler('POST', async (req) => {
       return {
         ready: { sarvamKey: Boolean(process.env.SARVAM_API_KEY), voiceModel: Boolean(process.env.TTS_MODEL), database: isSaved() },
         emotions: EMOTIONS, lines: LINES.map((l, i) => ({ ...l, voice: voiceFor(l.lang), check: checks[i] && JSON.parse(checks[i]) })),
-        words: Object.fromEntries(langs.map((l, i) => [l, words[i] && JSON.parse(words[i])])), report: report && JSON.parse(report), clips, weakest: weakest(await stats()), notes: (await one('LRANGE', 'notes', 0, -1)).map((n) => JSON.parse(n)).slice(-60).reverse(), takes: TAKES.map((t) => t.name)
+        words: Object.fromEntries(langs.map((l, i) => [l, words[i] && JSON.parse(words[i])])), report: report && JSON.parse(report), clips, weakest: weakest(await stats()), notes: (await one('LRANGE', 'notes', 0, -1)).map((n) => JSON.parse(n)).slice(-60).reverse(), takes: TAKES.map((t) => t.name),
+        agents: { off: Boolean(await one('GET', 'agents:off')), today: Number(await one('GET', `day:agent:${new Date().toISOString().slice(0, 10)}`)) || 0, most: perDay() }
       };
     }
     if (action === 'remove') { const clip = await getClip(String(id)); if (clip) await removeClip(clip); return { ok: true }; }
@@ -69,10 +71,12 @@ export default handler('POST', async (req) => {
       await one('SET', key, JSON.stringify(made));
       return made;
     }
+    // Stops or restarts the agents at once, without a redeploy.
+    if (action === 'agents') { await one(...(req.body.off ? ['SET', 'agents:off', '1'] : ['DEL', 'agents:off'])); return { ok: true }; }
     // Clears practice guesses before launch. Voices and recordings stay.
     if (action === 'reset' && req.body.confirm === 'RESET') {
       const ids = (await allClips()).map((c) => c.id);
-      await one('DEL', 'tally', 'source', 'takes', 'votes', 'report', 'ratings', 'sure', 'reasons', 'matched', 'notes', ...ids.flatMap((x) => [`clipvotes:${x}`, `voted:${x}`, `why:${x}`]));
+      await one('DEL', 'tally', 'source', 'takes', 'votes', 'report', 'ratings', 'sure', 'reasons', 'matched', 'notes', 'fit', ...ids.flatMap((x) => [`clipvotes:${x}`, `voted:${x}`, `why:${x}`]));
       return { ok: true };
     }
     if (action === 'report') {
