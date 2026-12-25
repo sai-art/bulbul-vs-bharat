@@ -1,6 +1,6 @@
 # Bulbul vs Bharat
 
-**Can India feel what an AI voice feels?**
+**Guess the feeling. Spot the AI.** A listening game that asks India whether an AI voice feels real.
 
 AI voices are usually scored by machines: was the word right, was the clip loud enough, how fast was it. None of that says whether a listener felt anything. Bulbul vs Bharat asks people, in ten Indian languages and English, and has real people act the same lines so the AI is compared with human acting.
 
@@ -12,11 +12,12 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 
 ## What it does
 
-1. **Guess.** Hear one ordinary line. Pick the feeling, then pick who spoke: a person, or Bulbul.
-2. **Act.** Get a line and a secret feeling, record it, and send a friend a challenge link.
-3. **Results.** See the gap between people and the AI for each feeling and language.
-4. **Rematch.** Where people win, Bulbul tries the feeling again in two other ways. Players decide which way works.
-5. **Report and open data.** Sarvam 105B explains the results, and anyone can download every guess.
+1. **Try.** On the home page, tap a face and hear the AI say the same words with that feeling.
+2. **Play.** Hear a voice. Pick the feeling, then say who spoke: a real person or AI. One question at a time, in the player's own language.
+3. **Record.** Get a line and a feeling, record it, and send a friend a challenge link.
+4. **Results.** See the gap between people and the AI for each feeling and language.
+5. **Rematch.** Where people win, Bulbul tries the feeling again in two other ways. Players decide which way works.
+6. **Report and open data.** Sarvam 105B explains the results, and anyone can download every guess.
 
 ## How Sarvam is used
 
@@ -25,7 +26,7 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 | Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches | `perform` | No AI player |
 | Saaras v4 | Hears what a player recorded | `hear` | Anyone could publish any audio |
 | Sarvam Prism | Checks that the right line was said, and rejects lines whose words give the feeling away | `saidTheLine`, `wordsGiveAway` | We would measure the words, not the voice |
-| Sarvam Translate | Writes the instructions in eight languages, and turns each line back into English as a check. Telugu and Hindi instructions are written by hand | `translate` | Players would need English |
+| Sarvam Translate | Writes the "How it works" page in ten languages, and turns each line back into English as a check | `translate` | We could not check lines we do not read |
 | Sarvam 105B | Explains the results using only numbers we counted | `writeReport` | Results would be charts alone |
 
 Every call goes through one file, [`lib/sarvam.js`](lib/sarvam.js). The TTS model id is a private setting and is not in this repo.
@@ -52,10 +53,7 @@ flowchart LR
 
 ## Languages
 
-The site offers a language only when it has a voice for every feeling. These are prepared:
-
-
-Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia and English, plus Telugu + English and Hindi + English. The four base lines mean the same thing in every language, so results can be compared.
+The whole game, not only the voice, changes with the language. A language opens once it has a voice for every feeling. The game is built for Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia and English, plus Telugu + English and Hindi + English. The four base lines mean the same thing in every language, so results can be compared.
 
 ## Keeping the test fair
 
@@ -71,7 +69,7 @@ Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, O
 - Room noise can hint that a clip is human. That affects "who spoke" more than the feeling.
 - The lines are neutral on purpose. An expressive voice does better when the words fit the feeling, so this is a hard test for Bulbul, and the same hard test for people.
 - One Bulbul voice per language so far, so a result may describe that voice and not the whole model.
-- Lines and translations still need a check by native speakers in some languages.
+- The game's wording was written with AI help. Lines and wording still need a check by native speakers in most languages.
 
 ## Privacy
 
