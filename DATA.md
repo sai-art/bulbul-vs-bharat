@@ -18,7 +18,7 @@
 
 - 24 clips out of 7,000: three sentences, four feelings, one woman and one man each. Speakers rotate.
 - The AI acts the same three sentences with the same feelings. A sentence is played only when both exist. This is our only **matched** comparison with actors.
-- Clips are fetched once by `api/baseline` and checked against the corpus's own label before they are saved. The list is in `lib/baseline.js`.
+- Clips are fetched once by `api/ready?baseline=1` and checked against the corpus's own label before they are saved. The list is in `lib/baseline.js`.
 - The corpus puts each actor's first name in its file names. We leave the names out here. The row number and the code find the exact clip.
 
 ### Known limits
