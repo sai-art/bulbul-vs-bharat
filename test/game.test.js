@@ -4,7 +4,7 @@ import test, { after, before } from 'node:test';
 import { server } from './dev-server.js';
 import { calls, installMock, mock, tone } from './mock.js';
 import { factsFrom, onlyKnownNumbers, range, verdict, weakest } from '../lib/game.js';
-import { BY_HAND, FEELINGS, LANGUAGES, WORDS } from '../public/languages.js';
+import { ABOUT, FEELINGS, LANGUAGES, UI } from '../public/languages.js';
 import { explain } from '../api/admin.js';
 import { EMOTIONS, LANGS, LINES } from '../lib/config.js';
 import { prepare, readWav } from '../lib/wav.js';
@@ -28,9 +28,9 @@ test('the page and the server know the same languages and feelings', () => {
   const block = { te: /[\u0C00-\u0C7F]/, hi: /[\u0900-\u097F]/, ta: /[\u0B80-\u0BFF]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, bn: /[\u0980-\u09FF]/, mr: /[\u0900-\u097F]/, gu: /[\u0A80-\u0AFF]/, pa: /[\u0A00-\u0A7F]/, od: /[\u0B00-\u0B7F]/ };
   for (const [k, re] of Object.entries(block)) for (const text of [...LINES.filter((l) => l.lang === k).map((l) => l.text), ...LANGUAGES[k].feelings]) assert.ok([...text].every((c) => re.test(c) || /[\s,.?।\u200c\u200d]/.test(c)), `${k}: ${text}`);
 });
-test('Sarvam Translate writes the instructions and reads each line back in English', async () => {
+test('Sarvam Translate writes the long page and reads each line back in English', async () => {
   await admin({ action: 'words', lang: 'ta' });
-  assert.match((await send('/api/words?lang=ta'))[1].feelQ, /^\[ta-IN\]/);
+  assert.match((await send('/api/words?lang=ta'))[1].a1, /^\[ta-IN\]/);
   assert.match((await admin({ action: 'check', lineId: 'ta-who' }))[1].english, /^\[en-IN\]/);
 });
 test('only languages with a voice for every feeling are offered', async () => {
@@ -38,9 +38,22 @@ test('only languages with a voice for every feeling are offered', async () => {
   await admin({ action: 'voice', lineId: 'pa-who', emotion: 'sad' });
   const { ready } = (await send('/api/ready'))[1]; assert.ok(ready.includes('gu')); assert.ok(!ready.includes('pa'));
 });
-test('hand-written wording covers every instruction and is never sent to the translator', async () => {
-  for (const l of Object.values(BY_HAND)) assert.deepEqual(Object.keys(l).sort(), Object.keys(WORDS).sort());
-  const n = calls.length; await admin({ action: 'words', lang: 'te' }); assert.equal(calls.length, n);
+test('every language has every instruction, in its own script', () => {
+  const block = { te: /[\u0C00-\u0C7F]/, hi: /[\u0900-\u097F]/, ta: /[\u0B80-\u0BFF]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, bn: /[\u0980-\u09FF]/, mr: /[\u0900-\u097F]/, gu: /[\u0A80-\u0AFF]/, pa: /[\u0A00-\u0A7F]/, od: /[\u0B00-\u0B7F]/ };
+  for (const [k, v] of Object.entries(LANGUAGES)) assert.ok(UI[v.ui || k], k);
+  for (const [k, re] of Object.entries(block)) {
+    assert.deepEqual(Object.keys(UI[k]).sort(), Object.keys(UI.en).sort(), k);
+    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|Sarvam/g, '')].every((c) => re.test(c) || /[\s\d,.?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
+  }
+  assert.equal(Object.keys(ABOUT).length, 5);
+});
+test('the home page example is one AI line in five feelings, and is not used in the game while others are left', async () => {
+  assert.equal((await send('/api/sample?lang=mr'))[1].line, null);
+  for (const lineId of ['mr-who', 'mr-photo']) for (const emotion of EMOTIONS) await admin({ action: 'voice', lineId, emotion });
+  const [, s] = await send('/api/sample?lang=mr'); assert.deepEqual(Object.keys(s.clips), EMOTIONS); assert.match(s.line.roman, /sangitla/);
+  const heard = Object.values(s.clips).join(','), me = sid();
+  for (let i = 0; i < 5; i++) { const [, r] = await send(`/api/round?lang=mr&session=${me}&heard=${heard}`); assert.ok(!heard.includes(r.id)); await send('/api/vote', { id: r.id, session: me, guess: 'sad', saysHuman: false }); }
+  assert.ok(heard.includes((await send(`/api/round?lang=mr&session=${me}&heard=${heard}`))[1].id));
 });
 test('setup needs the admin code', async () => {
   assert.equal((await send('/api/admin', { action: 'status' }))[0], 401);
