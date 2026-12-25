@@ -6,7 +6,9 @@ AI voices are usually scored by machines: was the word right, was the clip loud 
 
 Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 
-**Live:** coming soon. **Demo video:** coming soon.
+**Play it:** https://bulbul-vs-bharat.vercel.app
+
+**Demo video:** coming soon.
 
 ## What it does
 
@@ -23,12 +25,35 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 | Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches | `perform` | No AI player |
 | Saaras v4 | Hears what a player recorded | `hear` | Anyone could publish any audio |
 | Sarvam Prism | Checks that the right line was said, and rejects lines whose words give the feeling away | `saidTheLine`, `wordsGiveAway` | We would measure the words, not the voice |
-| Sarvam Translate | Writes the instructions in ten languages, and turns each line back into English as a check | `translate` | Players would need English |
+| Sarvam Translate | Writes the instructions in eight languages, and turns each line back into English as a check. Telugu and Hindi instructions are written by hand | `translate` | Players would need English |
 | Sarvam 105B | Explains the results using only numbers we counted | `writeReport` | Results would be charts alone |
 
 Every call goes through one file, [`lib/sarvam.js`](lib/sarvam.js). The TTS model id is a private setting and is not in this repo.
 
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph Setup
+    L[Neutral line] --> P1[Prism: do the words give the feeling away?]
+    L --> T[Translate: back to English as a check]
+    P1 -->|neutral| B[Latest TTS model: five feelings]
+  end
+  subgraph Game
+    R[Player records the line] --> S[Saaras: what was said?] --> P2[Prism: is it the right line?]
+    G[Player guesses feeling and speaker]
+  end
+  B --> D[(Voices and guesses)]
+  P2 -->|yes| D
+  D --> G --> D
+  D --> M[Results: people and AI, by feeling and language] --> W[Sarvam 105B: written report]
+  M -->|AI is behind| RM[Rematch: two new versions] --> D
+```
+
 ## Languages
+
+The site offers a language only when it has a voice for every feeling. These are prepared:
+
 
 Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia and English, plus Telugu + English and Hindi + English. The four base lines mean the same thing in every language, so results can be compared.
 
