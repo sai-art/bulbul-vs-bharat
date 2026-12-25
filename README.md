@@ -16,7 +16,7 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 2. Tap the five faces. The AI says the same words in five feelings.
 3. Tap **Play**. Hear a voice, pick the feeling, then say: real person or AI?
 4. Tap **Record** to act a line yourself and send a friend the challenge link.
-5. Tap **Agents**, talk to one, and say if its voice suits the job.
+5. Tap **Agents**, talk to one, and say if its voice suits the job. Give the Cook a photo of a recipe and ask about it.
 
 | Guess the feeling | See the answer | Act a line yourself |
 | --- | --- | --- |
@@ -54,11 +54,13 @@ A voice can win a listening test and still be wrong for a job. So visitors can a
 
 How one reply is made:
 
-1. **Saaras** writes down what the visitor said, if they spoke.
-2. **Prism** sorts the message. An emergency, self-harm, a medicine question or an unsafe request gets a fixed notice with the right number to call, and goes no further.
-3. **Sarvam 105B** writes a short reply, picks a feeling and fills in the extra (question, tune, list, date) in a fixed shape.
-4. Plain code checks the extra. A wrong date or a broken quiz is dropped.
-5. **Sarvam's latest TTS model** says the reply with that feeling. The words appear first, because the voice can take a while.
+1. **Dictate** turns speech into finished text, without the "um"s. If it is down, **Saaras** takes over.
+2. If the visitor took a photo of a page (homework, a recipe, an invitation), **Document AI** reads it. The photo is made small on the phone first and is not stored. The words are treated as material to read, never as instructions.
+3. **Prism** sorts the message. An emergency, self-harm, a medicine question or an unsafe request gets a fixed notice with the right number to call, and goes no further.
+4. **Sarvam 105B** writes a short reply, picks a feeling and fills in the extra (question, tune, list, date) in a fixed shape.
+5. Plain code checks the extra. A wrong date or a broken quiz is dropped.
+6. For agents that state facts (teacher, health, cook and your own), a second model from **Token Factory** checks the answer and the quiz. If it finds a problem, the reply is rewritten once. If it still objects, the quiz or list is dropped and the reply is not marked "Checked by a second AI".
+7. **Sarvam's latest TTS model** says the reply with that feeling. The words appear first, because the voice can take a while.
 
 Any reply can become a short, tall video of the 3D bulbul saying it, marked "AI voice". The video is made on the visitor's own phone. An agent that someone made can be shared as a link. The whole agent is inside the link, so nothing about it is stored.
 
@@ -69,7 +71,11 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 | Product | Its job here | Code | Without it |
 | --- | --- | --- | --- |
 | Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents | `perform`, `speakReply` | No AI player |
-| Saaras v4 | Hears what a player recorded, or said to an agent | `hear` | Anyone could publish any audio |
+| Saaras v4 | Hears what a player recorded, and checks that each dubbed guide is in the right language | `hear` | Anyone could publish any audio |
+| Dictate | Turns speech to an agent into clean text | `dictate` | Agents would answer half-finished sentences |
+| Document AI | Reads a photo of a page, so an agent can answer from it | `readPage` | Visitors would have to type the page |
+| Token Factory (`gemma4`) | A second, separate model checks facts and quizzes before they are shown | `secondCheck` | One model would mark its own work |
+| Content Studio dubbing | One host voice explains the game in ten Indian languages. Recorded once, dubbed once, then kept | `startDub`, `dubResults` | New players who cannot read would get no help |
 | Sarvam Prism | Checks that the right line was said, and rejects lines whose words give the feeling away. Checks every message to an agent | `saidTheLine`, `wordsGiveAway`, `guard` | We would measure the words, not the voice |
 | Sarvam Translate | Writes the "How it works" page in ten languages, and turns each line back into English as a check | `translate` | We could not check lines we do not read |
 | Sarvam 105B | Writes the agents' replies. Explains the results using only numbers we counted | `converse`, `writeReport` | No agents, and results would be charts alone |
@@ -97,6 +103,10 @@ flowchart LR
   M -->|AI is behind| RM[Rematch: two new versions] --> D
 ```
 
+## Hear how to play
+
+Not everyone reads comfortably, so the home page has a spoken guide. Sarvam's latest TTS model recorded it once in English, and Content Studio dubbed it with the same voice. A dub is used only if Saaras hears the right language in it. What Saaras heard in each one is [open to check](https://bulbul-vs-bharat.vercel.app/api/ready?guide=1). The steps are in [`lib/guide.js`](lib/guide.js).
+
 ## Languages
 
 The whole game, not only the voice, changes with the language. A language opens once it has a voice for every feeling. The game is built for Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia and English, plus Telugu + English and Hindi + English. The four base lines mean the same thing in every language, so results can be compared.
@@ -119,7 +129,7 @@ In Bengali, players also hear professional actors from [SUBESCO](https://doi.org
 
 ## Limits
 
-- Agents can be wrong. The health helper is not medical advice. Safety sorting by a model can miss things.
+- Agents can be wrong, and so can the second check. Page photos work best with clear print. The health helper is not medical advice. Safety sorting by a model can miss things.
 - "Suits the job" is an opinion after one or more replies, from people who chose to try that agent.
 - This is a public game, not a controlled study. Players choose to take part.
 - Room noise can hint that a clip is human. That affects "who spoke" more than the feeling.
@@ -130,7 +140,7 @@ In Bengali, players also hear professional actors from [SUBESCO](https://doi.org
 
 ## Privacy
 
-Players confirm that they are 18 or older and agree before sending a recording. Recordings are stored without names, sent to Sarvam to check the words, and can be deleted by the person who made them. A scrambled network address is kept for one hour to stop abuse.
+Players confirm that they are 18 or older and agree before sending a recording. Recordings are stored without names, sent to Sarvam to check the words, and can be deleted by the person who made them. What visitors say or photograph for an agent goes to Sarvam for an answer and is not stored by us. A scrambled network address is kept for one hour to stop abuse.
 
 ## Run your own
 
