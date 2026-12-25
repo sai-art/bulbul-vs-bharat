@@ -1,4 +1,4 @@
-import { BY_HAND, LANGUAGES, WORDS } from '../public/languages.js';
+import { ABOUT, LANGUAGES } from '../public/languages.js';
 import { EMOTIONS, LANGS, LINES, MIN_REPORT, NARRATION, NARRATOR, TAKES, lineById, voiceFor } from '../lib/config.js';
 import { factsFrom, getClip, onlyKnownNumbers, removeClip, saveClip, stats, weakest } from '../lib/game.js';
 import { Stop, handler, limit, requireAdmin } from '../lib/http.js';
@@ -33,7 +33,7 @@ export default handler('POST', async (req) => {
   try {
     if (action === 'status') {
       const langs = Object.keys(LANGS);
-      const [checks, words, report, clips] = [await one('MGET', ...LINES.map((l) => `check:${l.id}`)), await one('MGET', ...langs.map((l) => `words:${l}`)), await one('GET', 'report'), await allClips()];
+      const [checks, words, report, clips] = [await one('MGET', ...LINES.map((l) => `check:${l.id}`)), await one('MGET', ...langs.map((l) => `about:${l}`)), await one('GET', 'report'), await allClips()];
       return {
         ready: { sarvamKey: Boolean(process.env.SARVAM_API_KEY), voiceModel: Boolean(process.env.TTS_MODEL), database: isSaved() },
         emotions: EMOTIONS, lines: LINES.map((l, i) => ({ ...l, voice: voiceFor(l.lang), check: checks[i] && JSON.parse(checks[i]) })),
@@ -42,10 +42,10 @@ export default handler('POST', async (req) => {
     }
     if (action === 'remove') { const clip = await getClip(String(id)); if (clip) await removeClip(clip); return { ok: true }; }
     if (action === 'words' && Object.hasOwn(LANGS, lang)) {
-      if (LANGUAGES[lang].ui || lang === 'en' || BY_HAND[lang]) return { ok: true };
-      const keys = Object.keys(WORDS), done = {};
-      for (let i = 0; i < keys.length; i += 5) await Promise.all(keys.slice(i, i + 5).map(async (k) => { done[k] = await translate(WORDS[k], 'en-IN', LANGS[lang].code); }));
-      await one('SET', `words:${lang}`, JSON.stringify(done));
+      if (LANGUAGES[lang].ui || lang === 'en') return { ok: true };
+      const keys = Object.keys(ABOUT), done = {};
+      for (let i = 0; i < keys.length; i += 5) await Promise.all(keys.slice(i, i + 5).map(async (k) => { done[k] = await translate(ABOUT[k], 'en-IN', LANGS[lang].code); }));
+      await one('SET', `about:${lang}`, JSON.stringify(done));
       return done;
     }
     if (action === 'check' && line) {
