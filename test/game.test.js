@@ -4,7 +4,7 @@ import test, { after, before } from 'node:test';
 import { server } from './dev-server.js';
 import { calls, installMock, mock, tone } from './mock.js';
 import { factsFrom, onlyKnownNumbers, range, verdict, weakest } from '../lib/game.js';
-import { LANGUAGES, FEELINGS } from '../public/languages.js';
+import { BY_HAND, FEELINGS, LANGUAGES, WORDS } from '../public/languages.js';
 import { explain } from '../api/admin.js';
 import { EMOTIONS, LANGS, LINES } from '../lib/config.js';
 import { prepare, readWav } from '../lib/wav.js';
@@ -32,6 +32,15 @@ test('Sarvam Translate writes the instructions and reads each line back in Engli
   await admin({ action: 'words', lang: 'ta' });
   assert.match((await send('/api/words?lang=ta'))[1].feelQ, /^\[ta-IN\]/);
   assert.match((await admin({ action: 'check', lineId: 'ta-who' }))[1].english, /^\[en-IN\]/);
+});
+test('only languages with a voice for every feeling are offered', async () => {
+  for (const emotion of EMOTIONS) await admin({ action: 'voice', lineId: 'gu-who', emotion });
+  await admin({ action: 'voice', lineId: 'pa-who', emotion: 'sad' });
+  const { ready } = (await send('/api/ready'))[1]; assert.ok(ready.includes('gu')); assert.ok(!ready.includes('pa'));
+});
+test('hand-written wording covers every instruction and is never sent to the translator', async () => {
+  for (const l of Object.values(BY_HAND)) assert.deepEqual(Object.keys(l).sort(), Object.keys(WORDS).sort());
+  const n = calls.length; await admin({ action: 'words', lang: 'te' }); assert.equal(calls.length, n);
 });
 test('setup needs the admin code', async () => {
   assert.equal((await send('/api/admin', { action: 'status' }))[0], 401);
@@ -112,6 +121,18 @@ test('the report is refused early, and thrown away if it invents a number', asyn
   mock.report = 'It scored 99999 percent.'; assert.equal((await admin({ action: 'report' }))[0], 502);
   mock.report = 'Anger was felt well above luck.'; assert.equal((await admin({ action: 'report' }))[0], 200);
   assert.equal((await send('/api/stats'))[1].report.text, mock.report);
+});
+test('the narrator speaks only the fixed lines and is saved', async () => {
+  const before = calls.length; const [, a] = await admin({ action: 'narrate', part: 0 }); assert.match(a.text, /Only people can/); assert.ok(a.audio);
+  await admin({ action: 'narrate', part: 0 }); assert.equal(calls.length, before + 1);
+  assert.equal((await admin({ action: 'narrate', part: 99 }))[0], 400);
+});
+test('practice guesses can be cleared only on purpose, and voices stay', async () => {
+  assert.equal((await admin({ action: 'reset' }))[0], 400);
+  const n = (await admin({ action: 'status' }))[1].clips.length;
+  assert.equal((await admin({ action: 'reset', confirm: 'RESET' }))[0], 200);
+  const s = (await send('/api/stats'))[1]; assert.equal(s.guesses, 0); assert.equal(s.report, null);
+  assert.equal((await admin({ action: 'status' }))[1].clips.length, n);
 });
 test('setup errors tell the owner what to do', () => {
   assert.match(explain({ sarvam: 404, path: '/text-to-speech', message: 'x' }), /TTS_MODEL/); assert.match(explain({ sarvam: 422, path: '/text-to-speech', message: 'x' }), /not switched on/); assert.match(explain({ sarvam: 402, message: 'x' }), /credits/); assert.match(explain({ setup: true, message: 'TTS_MODEL is not set' }), /redeploy/);
