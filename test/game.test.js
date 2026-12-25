@@ -284,5 +284,10 @@ test('the spoken guide is dubbed once, checked by ear, and served', async () => 
   const grow = async () => (await send('/api/ready?guide=1'))[1]; assert.equal((await grow()).state, 'dubbing'); const paid = () => calls.filter((c) => c.path === '/dubbing/jobs'); assert.equal(paid().length, 1); assert.equal(paid()[0].body.target_langs.length, 10); assert.ok(paid()[0].body.target_langs.includes('or-IN'));
   assert.equal(calls.find((c) => c.path === 'upload').headers['api-subscription-key'], undefined);
   mock.transcript = 'నమస్కారం బుల్బుల్ వర్సెస్ భారత్ ఆటకు స్వాగతం మీరు ఒక గొంతు వింటారు భావం ఊహించండి తర్వాత నిర్ణయించండి ఇది మనిషి గొంతా కాదా చెప్పండి'; const r = await grow(); assert.deepEqual(r.have.sort(), ['en', 'te']); assert.equal(r.problems.length, 1); assert.equal(paid().length, 1); mock.transcript = null;
-  assert.deepEqual((await send('/api/ready'))[1].guide.sort(), ['en', 'te']); const f = await fetch(base + '/api/audio?guide=te'); assert.equal(f.headers.get('content-type'), 'audio/mpeg'); assert.equal((await fetch(base + '/api/audio?guide=pa')).status, 404);
+  assert.deepEqual((await send('/api/ready'))[1].guide.sort(), ['en', 'te']); const f = await fetch(base + '/api/audio?guide=te'); assert.equal(f.headers.get('content-type'), 'audio/wav'); assert.equal((await fetch(base + '/api/audio?guide=pa')).status, 404);
+});
+test('studio WAV files open too: 24 bit, float and extended headers', () => {
+  const make = (bits, kind, put, ext) => { const n = 1600, by = bits / 8, f = ext ? 40 : 16, b = Buffer.alloc(28 + f + n * by); b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(f, 16); b.writeUInt16LE(ext ? 0xfffe : kind, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(48000, 24); b.writeUInt16LE(by, 32); b.writeUInt16LE(bits, 34); if (ext) b.writeUInt16LE(kind, 44); b.write('data', 20 + f); b.writeUInt32LE(n * by, 24 + f); for (let i = 0; i < n; i++) put(b, 28 + f + i * by); return b; };
+  for (const b of [make(24, 1, (d, i) => d.writeIntLE(4194304, i, 3)), make(32, 3, (d, i) => d.writeFloatLE(0.5, i)), make(24, 1, (d, i) => d.writeIntLE(4194304, i, 3), true)]) { const r = readWav(b); assert.equal(r.samples.length, 1600); assert.ok(Math.abs(r.samples[800] - 0.5) < 1e-6); }
+  assert.throws(() => readWav(make(8, 1, () => {})));
 });
