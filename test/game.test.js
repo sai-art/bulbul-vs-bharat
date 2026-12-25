@@ -64,6 +64,14 @@ test('Prism check marks a line that gives the emotion away', async () => {
   const keep = mock.probabilities; mock.probabilities = { angry: 0.9, unclear: 0.1 };
   assert.equal((await admin({ action: 'check', lineId: 'en-came' }))[1].neutral, false); mock.probabilities = keep;
 });
+test('a line that gives the feeling away is never played or handed out, even if it has voices', async () => {
+  for (const emotion of EMOTIONS) await admin({ action: 'voice', lineId: 'hl-boss', emotion });
+  const [, ok] = await admin({ action: 'voice', lineId: 'hl-phone', emotion: 'sad' });
+  const keep = mock.probabilities; mock.probabilities = { happy: 0.9, unclear: 0.1 }; await admin({ action: 'check', lineId: 'hl-boss' }); mock.probabilities = keep;
+  const s = sid(); assert.equal((await send(`/api/round?lang=hinglish&session=${s}`))[1].id, ok.id);
+  await send('/api/vote', { id: ok.id, session: s, guess: 'sad', saysHuman: false }); assert.equal((await send(`/api/round?lang=hinglish&session=${s}`))[1].done, true);
+  for (let i = 0; i < 20; i++) assert.notEqual((await send('/api/line?lang=hinglish'))[1].id, 'hl-boss');
+});
 test('Bulbul gets the emotion tag, and making a clip again replaces the old one', async () => {
   const a = (await admin({ action: 'voice', lineId: 'en-who', emotion: 'sad' }))[1].id;
   assert.equal(calls.at(-1).body.text, '<sad> Who told you this?');
