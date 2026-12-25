@@ -7,13 +7,14 @@ input[type=password]{width:100%;min-height:52px;padding:8px 14px;border:2px soli
 <body><header><a class="brand" href="/">Bulbul vs Bharat</a><span>Setup, for the owner only</span></header>
 <main><h1>Set up the voices</h1><form id="f"><label for="c">Admin code: the ADMIN_CODE you made up in Vercel</label><input id="c" type="password" autocomplete="current-password" required><button class="go">Open setup</button></form><p id="m" role="status"></p><progress id="p" hidden></progress><div id="out"></div></main>
 <script type="module">
-import { LANGUAGES, WORDS } from '/languages.js';
+import { BY_HAND, LANGUAGES, WORDS } from '/languages.js';
+import { makeDemo } from '/demo.js';
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)], esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let code = '', st, open = new Set();
 const say = (t, bad) => { $('#m').textContent = t; $('#m').className = bad ? 'msg' : ''; };
 async function api(body) { let r; try { r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-code': /^[\x21-\x7e]+$/.test(code) ? code : '-' }, body: JSON.stringify(body) }); } catch { throw new Error('No internet connection.'); } const o = await r.json().catch(() => ({ error: 'The site took too long to answer. Press the button again.' })); if (!r.ok) throw new Error(o.error); return o; }
 const made = (l, e, take = 0) => st.clips.find((c) => c.src === 'bulbul' && c.line === l && c.emotion === e && (c.take || 0) === take);
-const jobsFor = (lang) => { const js = []; if (lang !== 'en' && !LANGUAGES[lang].ui && !st.words[lang]) js.push({ action: 'words', lang });
+const jobsFor = (lang) => { const js = []; if (lang !== 'en' && !LANGUAGES[lang].ui && !BY_HAND[lang] && !st.words[lang]) js.push({ action: 'words', lang });
   for (const l of st.lines.filter((x) => x.lang === lang)) js.push(...(l.check ? voices(l) : [{ action: 'check', lineId: l.id, line: l }])); return js; };
 const voices = (l, take = 0, only) => (l.check && !l.check.neutral ? [] : st.emotions.filter((e) => (!only || e === only) && !made(l.id, e, take)).map((emotion) => ({ action: 'voice', lineId: l.id, emotion, take })));
 async function runJobs(jobs, name) {
@@ -32,18 +33,27 @@ async function load() {
   <button class="go" id="one" ${allReady ? '' : 'disabled'}>1. Test with one English line</button><button class="quiet" id="all" ${allReady ? '' : 'disabled'}>2. Prepare every language</button>
   <h2 style="margin-top:28px">Languages</h2>${Object.entries(LANGUAGES).map(([k, v]) => { const ls = lines.filter((l) => l.lang === k), n = clips.filter((c) => c.lang === k && c.src === 'bulbul').length;
     return `<details data-d="${k}" ${open.has(k) ? 'open' : ''}><summary>${v.english}: ${n} voices</summary><button class="quiet" data-lang="${k}" ${allReady ? '' : 'disabled'}>Prepare ${v.english}</button>
-    ${st.words[k] ? `<h3>Instructions, written by Sarvam Translate</h3><p class="note">Ask someone who reads ${v.english} to check these.</p>${Object.entries(WORDS).map(([w, en]) => `<p>${esc(st.words[k][w])}<br><small class="note">${esc(en)}</small></p>`).join('')}` : ''}
+    ${st.words[k] && !BY_HAND[k] ? `<h3>Instructions, written by Sarvam Translate</h3><p class="note">Ask someone who reads ${v.english} to check these.</p>${Object.entries(WORDS).map(([w, en]) => `<p>${esc(st.words[k][w])}<br><small class="note">${esc(en)}</small></p>`).join('')}` : ''}
     ${ls.map((l) => `<h3>${esc(l.text)}</h3><p class="note">${l.check ? `Back in English: “${esc(l.check.english)}”. ${l.check.neutral ? 'The words alone do not give a feeling away.' : `The words already suggest ${esc(l.check.emotion)}, so this line is not used.`}` : 'Not checked yet.'} Voice: ${esc(l.voice)}.</p>
       ${emotions.map((e) => [0, 1, 2].filter((x) => !x || made(l.id, e, x)).map((x) => { const c = made(l.id, e, x); return `<div class="r"><span>${e}${x ? ` (${st.takes[x]})` : ''}</span>${c ? `<audio controls preload="none" src="/api/audio?id=${c.id}"></audio>` : '<span class="note">No voice yet</span>'}<button class="quiet" data-l="${l.id}" data-e="${e}" data-t="${x}" ${allReady ? '' : 'disabled'}>${c ? 'Make again' : 'Make'}</button></div>`; }).join('')).join('')}`).join('')}</details>`; }).join('')}
   <h2 style="margin-top:28px">Rematch</h2><p>${st.weakest.length ? `Bulbul is weakest at ${st.weakest.map((w) => `${w.emotion} in ${LANGUAGES[w.lang].english}`).join(', ')}. A rematch makes two new versions of each, and players decide which works.` : 'This opens when players have guessed enough to show where Bulbul is weak.'}</p><button class="quiet" id="rematch" ${st.weakest.length ? '' : 'disabled'}>Start a rematch</button>
+  <h2 style="margin-top:28px">Demo video</h2><p>Makes a film of about a minute from your real English voices, with a narrator and captions, and saves it to your Downloads folder.</p><button class="go" id="film" ${emotions.every((e) => made('en-who', e)) ? '' : 'disabled'}>Make my demo video</button><canvas id="screen" width="1920" height="1080" hidden style="width:100%;border-radius:12px"></canvas>
   <h2 style="margin-top:28px">Report</h2><p>${st.report ? esc(st.report.text) : 'Sarvam 105B writes this from the results, after 50 guesses.'}</p><button class="quiet" id="report">Write the report</button>
-  <h2 style="margin-top:28px">Recordings from people (${people.length})</h2>${people.map((c) => `<div class="r"><span>${esc(c.emotion)}</span><audio controls preload="none" src="/api/audio?id=${c.id}"></audio><button class="quiet" data-x="${c.id}">Remove</button></div>`).join('') || '<p>None yet.</p>'}`;
+  <h2 style="margin-top:28px">Recordings from people (${people.length})</h2>${people.map((c) => `<div class="r"><span>${esc(c.emotion)}</span><audio controls preload="none" src="/api/audio?id=${c.id}"></audio><button class="quiet" data-x="${c.id}">Remove</button></div>`).join('') || '<p>None yet.</p>'}
+  <h2 style="margin-top:28px">Before you launch</h2><p>Clears every practice guess, so the results start clean. Voices and recordings stay. This cannot be undone.</p><label for="sure">Type RESET to confirm</label><input id="sure" autocomplete="off" style="width:100%;min-height:50px;padding:8px 14px;border:2px solid var(--line);border-radius:12px;margin:6px 0"><button class="quiet" id="reset">Clear practice guesses</button>`;
   $$('[data-d]').forEach((d) => { d.ontoggle = () => (d.open ? open.add(d.dataset.d) : open.delete(d.dataset.d)); });
   const en = lines.find((l) => l.id === 'en-who');
   $('#one').onclick = () => { open.add('en'); runJobs(en.check ? voices(en) : [{ action: 'check', lineId: en.id, line: en }], 'Test'); };
   $('#all').onclick = () => runJobs(Object.keys(LANGUAGES).flatMap(jobsFor), 'All languages');
   $$('[data-lang]').forEach((b) => { b.onclick = () => runJobs(jobsFor(b.dataset.lang), LANGUAGES[b.dataset.lang].english); });
   $('#rematch').onclick = () => runJobs(st.weakest.flatMap((w) => lines.filter((l) => l.lang === w.lang).flatMap((l) => [1, 2].flatMap((x) => voices(l, x, w.emotion)))), 'Rematch');
+  $('#film').onclick = async () => {
+    $$('#out button').forEach((b) => { b.disabled = true; }); $('#screen').hidden = false; $('#screen').scrollIntoView({ block: 'center' });
+    try { const name = await makeDemo($('#screen'), { api, clips: Object.fromEntries(emotions.map((e) => [e, made('en-who', e).id])), say }); await load(); say(`${name} is in your Downloads folder. Watch it once before you upload it.`); }
+    catch (x) { await load().catch(() => {}); say(x.message, true); }
+    scrollTo(0, 0);
+  };
+  $('#reset').onclick = async () => { if ($('#sure').value.trim() !== 'RESET') return say('Type RESET in the box first.', true); try { await api({ action: 'reset', confirm: 'RESET' }); await load(); say('All practice guesses are cleared.'); } catch (x) { say(x.message, true); } };
   const single = (sel, body, ok) => $$(sel).forEach((b) => { b.onclick = async () => { b.disabled = true; say('Working…'); try { await api(body(b)); await load(); say(ok); } catch (x) { b.disabled = false; say(x.message, true); } }; });
   single('#report', () => ({ action: 'report' }), 'The report is on the Results page.');
   single('[data-l]', (b) => ({ action: 'voice', lineId: b.dataset.l, emotion: b.dataset.e, take: Number(b.dataset.t) }), 'New voice made.');

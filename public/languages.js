@@ -15,13 +15,19 @@ export const LANGUAGES = {
   od: { name: 'ଓଡ଼ିଆ', english: 'Odia', feelings: ['ଖୁସି', 'ଦୁଃଖ', 'ରାଗ', 'ଭୟ', 'ଦ୍ୱନ୍ଦ୍ୱ'] },
   en: { name: 'English', english: 'English', feelings: null }
 };
+// Checked wording for the languages the team reads. A machine translation once turned "What is this voice
+// feeling?" into "How is this voice?", so these never come from the translator.
+export const BY_HAND = {
+  te: { feelQ: 'ఈ గొంతులో ఏ భావం వినిపిస్తోంది?', whoQ: 'మాట్లాడింది ఎవరు?', person: 'మనిషి', ai: 'బుల్బుల్ (AI)', reveal: 'జవాబు చూపించు', next: 'తర్వాతి గొంతు', again: 'మళ్ళీ వినండి', record: 'రికార్డింగ్ మొదలుపెట్టండి', stop: 'రికార్డింగ్ ఆపండి', redo: 'మళ్ళీ రికార్డ్ చేయండి', send: 'నా గొంతు పంపండి', another: 'ఇంకో వాక్యం ఇవ్వండి', adult: 'నాకు 18 ఏళ్ళు నిండాయి.', consent: 'ఇది నా సొంత గొంతు. మాటలు సరిచూడటానికి Sarvam దీన్ని వాడవచ్చు. ఆటగాళ్ళు నా పేరు లేకుండా దీన్ని వినవచ్చు. నేను దీన్ని తొలగించవచ్చు.' },
+  hi: { feelQ: 'इस आवाज़ में कौन सी भावना है?', whoQ: 'कौन बोल रहा है?', person: 'इंसान', ai: 'बुलबुल (AI)', reveal: 'जवाब दिखाओ', next: 'अगली आवाज़', again: 'फिर से सुनें', record: 'रिकॉर्डिंग शुरू करें', stop: 'रिकॉर्डिंग रोकें', redo: 'फिर से रिकॉर्ड करें', send: 'मेरी आवाज़ भेजें', another: 'दूसरी लाइन दें', adult: 'मेरी उम्र 18 साल या उससे ज़्यादा है।', consent: 'यह मेरी अपनी आवाज़ है। शब्द जाँचने के लिए Sarvam इसे इस्तेमाल कर सकता है। खिलाड़ी इसे मेरे नाम के बिना सुन सकते हैं। मैं इसे हटा सकता/सकती हूँ।' }
+};
 // Instructions a player must understand. Sarvam Translate writes them in each language during setup.
 export const WORDS = {
-  feelQ: 'What is this voice feeling?',
-  whoQ: 'Who is speaking?',
+  feelQ: 'Which feeling do you hear in this voice?',
+  whoQ: 'Who spoke, a person or an AI?',
   person: 'A person',
   ai: 'Bulbul, the AI',
-  reveal: 'Show me who it was',
+  reveal: 'Show the answer',
   next: 'Next voice',
   again: 'Hear it again',
   record: 'Start recording',

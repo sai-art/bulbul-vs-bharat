@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#cfebff">
-<title>Bulbul vs Bharat</title>
-<meta name="description" content="Can India feel what an AI voice feels? Hear one line, guess the feeling, then guess whether it was a person or Bulbul.">
+<title>Bulbul vs Bharat: can you feel what an AI voice feels?</title>
+<meta name="description" content="A quick listening game. Hear a voice, guess its feeling, then find out if it was a real person or an AI."><meta property="og:title" content="Can you feel what an AI voice feels?"><meta property="og:description" content="Hear a voice. Guess the feeling. Person or AI? Play free in two minutes."><meta property="og:image" content="https://bulbul-vs-bharat.vercel.app/demo/share.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>
 </head>
 <body class="staged">
-<header><a class="brand" href="/">Bulbul vs Bharat</a><nav aria-label="Main"><button data-go="guess"><span>Guess</span></button><button data-go="act"><span>Act</span></button><button data-go="map"><span>Results</span></button></nav></header>
+<header><a class="brand" href="/">Bulbul vs Bharat</a><nav aria-label="Main"><button data-go="guess"><span>Guess</span></button><button data-go="act"><span>Act</span></button><button data-go="map"><span>Results</span></button><button id="helpBtn" aria-label="How to play"><b class="qm" aria-hidden="true">?</b></button></nav></header>
 <div id="show"><div id="flood"></div><div id="bubble" hidden></div><div id="actor"></div><div id="bits" aria-hidden="true"></div></div>
 <main id="main" tabindex="-1"><noscript>Turn on JavaScript to play.</noscript></main>
+<dialog id="help" aria-labelledby="ht"><h2 id="ht">How to play</h2><ol><li><b>Press play</b> and listen to one short line.</li><li><b>Pick the feeling</b> you hear: happy, sad, angry, scared or confused. The words don’t give it away, so trust the voice.</li><li><b>Pick who spoke:</b> a real person, or Bulbul, an AI voice.</li><li><b>See the answer.</b> Five voices make one game.</li></ol><p>You can also act a line yourself and send it to a friend as a challenge.</p><button class="go" id="shut">Got it</button></dialog>
 <footer>Some voices are made by AI, using Sarvam’s latest TTS model. You are told which after each guess. An independent hackathon project, not a Sarvam product. <a href="#about">How it works and privacy</a></footer>
 </body></html>

@@ -1,5 +1,5 @@
 import { Actor, COLOURS, face, portrait } from '/cast.js';
-import { FEELINGS, LANGUAGES, WORDS } from '/languages.js';
+import { BY_HAND, FEELINGS, LANGUAGES, WORDS } from '/languages.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = $('#main'), actor = new Actor($('#actor')), flood = $('#flood'), bubble = $('#bubble');
@@ -24,9 +24,12 @@ async function api(path, body) {
   return o;
 }
 // Instructions appear in the player's language once Sarvam Translate has written them, with English beside them.
-async function loadWords() { try { words = lang === 'en' ? {} : await api('words?lang=' + (LANGUAGES[lang].ui || lang)); } catch { words = {}; } }
+async function loadWords() { const l = LANGUAGES[lang].ui || lang; try { words = l === 'en' ? {} : BY_HAND[l] || await api('words?lang=' + l); } catch { words = {}; } }
+let ready = null; // languages that have voices
+async function loadReady() { try { ready = (await api('ready')).ready; } catch { ready = null; } if (ready?.length && !ready.includes(lang)) lang = ready.includes('en') ? 'en' : ready[0]; }
 const t = (k) => esc(words[k] || WORDS[k]);
 const both = (k) => (words[k] ? `${esc(words[k])}<br><small class="note">${WORDS[k]}</small>` : WORDS[k]);
+const picked = (k) => (words[k] ? `${esc(words[k])}<small>${WORDS[k]}</small>` : WORDS[k]);
 
 function paint(feeling) { flood.classList.remove('on'); if (!feeling) return; flood.style.setProperty('--feel', COLOURS[feeling]); void flood.offsetWidth; flood.classList.add('on'); }
 function show(html, staged = true) {
@@ -40,8 +43,9 @@ function fail(e, again) {
   m.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
 }
 const setLang = async (l) => { lang = l; box.set('lang', l); await loadWords(); };
-const chips = () => `<div class="langs" role="group" aria-label="Language">${Object.entries(LANGUAGES).map(([k, v]) => `<button data-lang="${k}" aria-pressed="${k === lang}">${v.name}</button>`).join('')}</div>`;
-const picker = (all) => `<label for="lang"><h3>Language</h3></label><select id="lang">${all ? '<option value="all">All languages</option>' : ''}${Object.entries(LANGUAGES).map(([k, v]) => `<option value="${k}">${v.name === v.english ? v.name : `${v.name} (${v.english})`}</option>`).join('')}</select>`;
+const open = (k) => !ready || ready.includes(k);
+const chips = () => { const soon = Object.entries(LANGUAGES).filter(([k]) => !open(k)); return `<div class="langs" role="group" aria-label="Language">${Object.entries(LANGUAGES).filter(([k]) => open(k)).map(([k, v]) => `<button data-lang="${k}" aria-pressed="${k === lang}">${v.name}</button>`).join('')}</div>${soon.length ? `<p class="note soon">Coming next: ${soon.map(([, v]) => v.english).join(', ')}.</p>` : ''}`; };
+const picker = (all) => `<label for="lang"><h3>Language</h3></label><select id="lang">${all ? '<option value="all">All languages</option>' : ''}${Object.entries(LANGUAGES).filter(([k]) => all || open(k)).map(([k, v]) => `<option value="${k}">${v.name === v.english ? v.name : `${v.name} (${v.english})`}</option>`).join('')}</select>`;
 
 // ---- sound: the clip plays normally while its loudness, measured once, moves the character
 const envelope = (buf) => { const d = new DataView(buf), step = 320, out = []; for (let i = 44; i + step * 2 <= buf.byteLength; i += step * 2) { let s = 0; for (let j = 0; j < step; j++) { const v = d.getInt16(i + j * 2, true) / 32768; s += v * v; } out.push(Math.sqrt(s / step)); } const top = Math.max(.01, ...out); return out.map((v) => v / top); };
@@ -78,11 +82,24 @@ async function share(text, url, file) {
   window.open('https://wa.me/?text=' + encodeURIComponent(`${text} ${url}`), '_blank', 'noopener');
 }
 
+const PICS = {
+  listen: '<path d="M14 30v-4a18 18 0 0 1 36 0v4" fill="none" stroke="#16243b" stroke-width="5"/><rect x="8" y="28" width="13" height="20" rx="6" fill="#16243b"/><rect x="43" y="28" width="13" height="20" rx="6" fill="#16243b"/>',
+  guess: '<circle cx="32" cy="32" r="24" fill="#16243b"/><path d="M25 26a7.5 7.5 0 1 1 10 7q-3 1.5-3 5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="46" r="3" fill="#fff"/>',
+  find: '<circle cx="28" cy="28" r="17" fill="none" stroke="#16243b" stroke-width="6"/><path d="M41 41l14 14" stroke="#16243b" stroke-width="7" stroke-linecap="round"/>'
+};
+const pic = (k) => `<svg viewBox="0 0 64 64" aria-hidden="true">${PICS[k]}</svg>`;
+function howTo() {
+  const d = $('#help'); d.showModal(); $('#shut').focus();
+}
 function home() {
   nav('');
-  show(`<h1>Can you feel what an AI feels?</h1><p>Hear one ordinary line. Guess the feeling. Then guess who spoke: a person, or Bulbul, an AI voice.</p><button class="go" id="g">Guess five voices</button><button class="quiet" id="a">Act a line and challenge a friend</button><h3>Play in</h3>${chips()}`);
+  show(`<h1>Can you feel what an AI voice feels?</h1><p class="lead">A quick listening game. Hear a voice, guess its feeling, then find out if it was a real person or an AI.</p>
+    <ol class="how" id="how"><li>${pic('listen')}<b>Listen</b><span>Hear one short line.</span></li><li>${pic('guess')}<b>Guess</b><span>Pick the feeling, then person or AI.</span></li><li>${pic('find')}<b>Discover</b><span>See the answer and how others did.</span></li></ol>
+    <button class="go" id="g">Play now, 5 voices</button><p class="note under">Free. No sign-up. About two minutes.</p><h3>Play in</h3>${chips()}
+    <button class="quiet" id="a">Record your own voice and challenge a friend</button>
+    <section class="why"><h2>Why play?</h2><p>AI voices are learning to sound happy, sad or scared. Machines can’t tell us if that works. Your ears can.</p><p><b>What happens to your answers?</b> They join everyone else’s, without your name, and show where AI voices feel real and where they don’t.</p><button class="link" id="r">See the results so far</button></section>`);
   $$('[data-lang]').forEach((b) => { b.onclick = () => { $$('[data-lang]').forEach((x) => x.setAttribute('aria-pressed', x === b)); setLang(b.dataset.lang); }; });
-  $('#g').onclick = startGuess; $('#a').onclick = act;
+  $('#g').onclick = startGuess; $('#a').onclick = act; $('#r').onclick = () => map();
   // The whole idea without a word of explanation: the line never changes, the feeling does.
   bubble.textContent = '“Who told you this?”'; bubble.hidden = false;
   let i = 0; const step = () => { const e = FEELINGS[i % 5]; actor.set(i % 2 ? 'person' : 'bulbul', e, `${i % 2 ? 'A person' : 'A bulbul bird'} looking ${low(e)}`); paint(e); i++; };
@@ -108,21 +125,21 @@ async function guess() {
   }
   if (Object.hasOwn(LANGUAGES, r.lang) && r.lang !== lang) { await setLang(r.lang); if (here !== screen) return; }
   show(`${dots()}<p class="say">${esc(r.text)}</p>${r.roman ? `<p class="note">${esc(r.roman)}</p>` : ''}${playBtn('v', 'Play the voice')}
-    <h3>${t('feelQ')}</h3><div class="faces" role="group" aria-label="Feeling">${FEELINGS.map((e) => `<button data-e="${e}" aria-pressed="false">${face(e)}<b>${NAMES[e]}</b><span>${native(e)}</span></button>`).join('')}</div>
-    <h3>${t('whoQ')}</h3><div class="two" role="group" aria-label="Speaker"><button data-h="1" aria-pressed="false">${portrait('person', 'still')}<span>${t('person')}</span></button><button data-h="0" aria-pressed="false">${portrait('bulbul', 'still')}<span>${t('ai')}</span></button></div>
-    <button class="go" id="ok" disabled>${t('reveal')}</button>`);
+    <h3 class="q"><i>1</i><span>${picked('feelQ')}</span></h3><div class="faces" role="group" aria-label="Feeling">${FEELINGS.map((e) => `<button data-e="${e}" aria-pressed="false">${face(e)}<b>${NAMES[e]}</b><span>${native(e)}</span></button>`).join('')}</div>
+    <h3 class="q"><i>2</i><span>${picked('whoQ')}</span></h3><div class="two" role="group" aria-label="Speaker"><button data-h="1" aria-pressed="false">${portrait('person', 'still')}<span>${picked('person')}</span></button><button data-h="0" aria-pressed="false">${portrait('bulbul', 'still')}<span>${picked('ai')}</span></button></div>
+    <button class="go" id="ok" disabled>First, pick a feeling</button>`);
   player($('#v'), clip)();
-  let e = null, h = null; const ready = () => { $('#ok').disabled = !(e && h !== null); };
-  $$('[data-e]').forEach((b) => { b.onclick = () => { e = b.dataset.e; $('.faces').classList.add('picked'); $$('[data-e]').forEach((x) => x.setAttribute('aria-pressed', x === b)); navigator.vibrate?.(8); ready(); }; });
-  $$('[data-h]').forEach((b) => { b.onclick = () => { h = b.dataset.h === '1'; $$('[data-h]').forEach((x) => x.setAttribute('aria-pressed', x === b)); navigator.vibrate?.(8); ready(); }; });
+  let e = null, h = null; const check = () => { const b = $('#ok'); b.disabled = !(e && h !== null); b.innerHTML = !e ? 'First, pick a feeling' : h === null ? 'Now pick who spoke' : t('reveal'); };
+  $$('[data-e]').forEach((b) => { b.onclick = () => { e = b.dataset.e; $('.faces').classList.add('picked'); $$('[data-e]').forEach((x) => x.setAttribute('aria-pressed', x === b)); navigator.vibrate?.(8); check(); }; });
+  $$('[data-h]').forEach((b) => { b.onclick = () => { h = b.dataset.h === '1'; $$('[data-h]').forEach((x) => x.setAttribute('aria-pressed', x === b)); navigator.vibrate?.(8); check(); }; });
   const ok = $('#ok');
-  ok.onclick = async () => { ok.disabled = true; try { const v = await api('vote', { id: r.id, session, guess: e, saysHuman: h }); if (main.contains(ok)) reveal(r, clip, e, h, v); } catch (x) { if (main.contains(ok)) { fail(x); ready(); } } };
+  ok.onclick = async () => { ok.disabled = true; try { const v = await api('vote', { id: r.id, session, guess: e, saysHuman: h }); if (main.contains(ok)) reveal(r, clip, e, h, v); } catch (x) { if (main.contains(ok)) { fail(x); check(); } } };
 }
 function reveal(r, clip, e, h, v) {
   const felt = e === v.emotion, human = v.source === 'human', knew = h === human;
   run.push({ felt, knew, human, emotion: v.emotion });
   const verdict = felt && knew ? 'You read it perfectly.' : felt ? `You felt it, but ${human ? 'that was a real person' : 'the AI fooled you'}.` : knew ? `You heard ${low(e)}, but you knew who it was.` : `You heard ${low(e)}, and ${human ? 'took a person for the AI' : 'the AI passed as a person'}.`;
-  show(`<h1>${human ? 'A person' : 'Bulbul'}, acting ${low(v.emotion)}</h1><p>${verdict} ${v.crowd.total > 1 ? `${v.crowd.right} of ${v.crowd.total} listeners felt this one.` : 'You are the first to hear this one.'}</p>
+  show(`<h1>${human ? 'A person' : 'Bulbul'}, acting ${low(v.emotion)}</h1><p>${verdict} ${v.crowd.total > 1 ? `${v.crowd.right} of ${v.crowd.total} listeners felt this one.` : 'You are the first to hear this one.'} Your guess now counts in the results.</p>
     <h3>${t('again')}</h3>${playBtn('v', 'Hear it again')}${v.other ? `<h3>Same line, same feeling, ${human ? 'from Bulbul' : 'from a person'}</h3>${playBtn('o', 'Hear the other voice')}` : ''}<button class="go" id="n">${run.length < 5 ? t('next') : 'See your score'}</button>`);
   const me = human ? 'person' : 'bulbul', other = human ? 'bulbul' : 'person', here = screen;
   actor.set(me, v.emotion, `${human ? 'A person' : 'A bulbul bird'} looking ${low(v.emotion)}`); paint(v.emotion);
@@ -227,7 +244,7 @@ async function map(which = 'all') {
 function about() {
   nav(''); const mine = box.get('mine', []);
   show(`<h1>How it works</h1><p>AI voices are usually scored by other machines. But only people can say whether a voice makes them feel something. This game asks them, and has real people act the same lines, so the AI is compared with human acting and not with perfection.</p>
-    <h3>What each Sarvam tool does</h3><p><b>Sarvam’s latest TTS model</b> plays Bulbul and acts each line in five feelings. <b>Saaras</b> hears what a player recorded. <b>Prism</b> checks that the player said the given line, and rejects lines whose words already give the feeling away. <b>Sarvam Translate</b> writes the instructions in ten languages. <b>Sarvam 105B</b> explains the results, using only the numbers we counted.</p>
+    <h3>What each Sarvam tool does</h3><p><b>Sarvam’s latest TTS model</b> plays Bulbul and acts each line in five feelings. <b>Saaras</b> hears what a player recorded. <b>Prism</b> checks that the player said the given line, and rejects lines whose words already give the feeling away. <b>Sarvam Translate</b> writes the instructions in eight languages and turns every line back into English, so we can check it. <b>Sarvam 105B</b> explains the results, using only the numbers we counted.</p>
     <h3>Keeping it fair</h3><p>Every clip gets the same volume, trimming and sound quality. Your guess is saved before you see the answer. Background noise can hint that a voice is human, so trust the feeling results more than the “who spoke” results.</p>
     <h3>Your voice and privacy</h3><p>You must be 18 or older to record. We keep your recording, its line and its feeling, without your name. It is used only in this game and its hackathon report. Recordings go to Sarvam to check the words. You can delete yours at any time from the phone you used.</p>
     ${mine.length ? `<button class="quiet" id="d">Delete my ${mine.length === 1 ? 'recording' : `${mine.length} recordings`}</button>` : ''}<button class="go" id="g">Guess five voices</button>`, false);
@@ -235,4 +252,5 @@ function about() {
 }
 $$('nav button').forEach((b) => { b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ guess: startGuess, act, map: () => map() })[b.dataset.go](); }; });
 addEventListener('hashchange', () => (location.hash === '#about' ? about() : home()));
-loadWords().then(() => { if (screen === 0) (location.hash === '#about' ? about : challenge ? startGuess : home)(); });
+$('#shut').onclick = () => $('#help').close(); $('#helpBtn').onclick = howTo; $('#help').onclick = (e) => { if (e.target.id === 'help') e.target.close(); };
+loadReady().then(loadWords).then(() => { if (screen === 0) (location.hash === '#about' ? about : challenge ? startGuess : home)(); });
