@@ -17,7 +17,7 @@ export const LANGUAGES = {
 };
 
 // Everything a player must understand, in their own language. These short lines are written for this game and
-// not machine translated: a translator once turned "Which feeling do you hear?" into "How is this voice?".
+// not machine translated: a translator once turned "What is this voice feeling?" into "How is this voice?".
 export const UI = {
   en: {
     head1: 'Guess the feeling.', head2: 'Spot the AI.', lead: 'Listen to a voice. Is it happy, sad or angry? Is it a real person or AI?',

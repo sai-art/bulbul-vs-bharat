@@ -10,9 +10,10 @@ box.set('session', session);
 
 const NAMES = { happy: 'Happy', sad: 'Sad', angry: 'Angry', fear: 'Scared', confused: 'Confused' };
 const known = (l) => (Object.hasOwn(LANGUAGES, l || '') ? l : null);
-// First visit: the phone's own language, then Telugu.
-const mine = () => (navigator.languages || []).map((l) => l.slice(0, 2).toLowerCase().replace(/^or$/, 'od')).find((l) => l !== 'en' && known(l));
-let lang = known(box.get('lang', '')) || mine() || 'te';
+// First visit: the phone's own language if the game has it, otherwise English. The language button is on every screen.
+const mine = () => (navigator.languages || []).map((l) => l.slice(0, 2).toLowerCase().replace(/^or$/, 'od')).find(known);
+let lang = known(box.get('lang', '')) || mine() || 'en';
+let view = () => home(); // what to open again after the language changes
 const ui = () => LANGUAGES[lang].ui || lang;
 const t = (k) => esc(UI[ui()][k]);
 /** The player's language, with small English beneath for people who speak a language but do not read it. */
@@ -41,6 +42,16 @@ function frame() {
   for (const [k, s] of Object.entries({ guess: 'navPlay', act: 'navRecord', map: 'navResults' })) $(`nav [data-go=${k}] span`).innerHTML = t(s);
   $('#helpBtn').setAttribute('aria-label', UI[ui()].how);
   $('#ht').innerHTML = t('how'); $('#steps').innerHTML = ['s1', 's2', 's3', 's4'].map((k) => `<li>${two(k)}</li>`).join(''); $('#who').innerHTML = two('name'); $('#shut').innerHTML = t('ok');
+  $('#langBtn').innerHTML = `${GLOBE}<b>${LANGUAGES[lang].name}</b>`; $('#langBtn').setAttribute('aria-label', `Language: ${LANGUAGES[lang].english}. Change language`);
+}
+const GLOBE = '<svg class="globe" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.8 9h18.4M2.8 15h18.4"/></g></svg>';
+/** The language list. English first, and every name also in English, so nobody gets stuck in a script they cannot read. */
+function pickLang() {
+  const d = $('#langBox'), order = Object.entries(LANGUAGES).sort((a, b) => (b[0] === 'en') - (a[0] === 'en') || Boolean(a[1].ui) - Boolean(b[1].ui));
+  $('#langT').innerHTML = two('lang');
+  $('#langList').innerHTML = order.map(([k, v]) => `<button data-pick="${k}" aria-pressed="${k === lang}" ${open(k) ? '' : 'disabled'}>${v.name}${v.name === v.english ? '' : `<small>${v.english}</small>`}</button>`).join('');
+  $$('[data-pick]', d).forEach((b) => { b.onclick = () => { d.close(); if (b.dataset.pick === lang) return; setLang(b.dataset.pick); view(); }; });
+  d.showModal(); $('[aria-pressed=true]', d)?.focus();
 }
 const setLang = (l) => { lang = l; box.set('lang', l); frame(); };
 
@@ -97,14 +108,13 @@ async function share(text, url, file) {
 const examples = {}; // one line in five feelings, per language
 const example = async (l) => (examples[l] ||= await api('sample?lang=' + l));
 async function home() {
-  nav('');
-  show(`<div class="rowwrap">${chips()}</div><h1><span>${t('head1')}</span> <span>${t('head2')}</span></h1><p class="lead">${t('lead')}</p>
+  nav(''); view = home;
+  show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button></div><h1><span>${t('head1')}</span> <span>${t('head2')}</span></h1><p class="lead">${t('lead')}</p>
     <section id="try" hidden><h3>${t('tryIt')}</h3><div class="faces" role="group" aria-label="${t('tryIt')}">${FEELINGS.map((e) => `<button data-e="${e}" aria-pressed="false">${face(e)}${feel2(e)}</button>`).join('')}</div><p class="note" id="tryNote">${t('tryNote')}</p></section>
     <button class="go stay" id="g">${t('play')}</button><p class="note under">${t('free')}</p>
     <button class="quiet" id="a">${t('recordToo')}</button>
     <section class="why"><h2>${t('why')}</h2><p>${t('whyText')}</p><p>${t('name')}</p></section>`);
-  onChips(() => { const x = $('.langs').scrollLeft; home(); $('.langs').scrollLeft = x; });
-  $('[data-lang][aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); scrollTo(0, 0);
+  $('#pick').onclick = pickLang;
   $('#g').onclick = startGuess; $('#a').onclick = act;
   let i = 0; const step = () => { const e = FEELINGS[i % 5]; actor.set(i % 2 ? 'person' : 'bulbul', e, `${i % 2 ? 'A person' : 'A bulbul bird'} looking ${NAMES[e].toLowerCase()}`); paint(e); i++; };
   step(); if (!calm()) stopHome = setInterval(step, 2300);
@@ -125,7 +135,7 @@ function speak(key, clip) { sound.stop(); sound.button = key; sound.audio.src = 
 const startGuess = () => { run = []; guess(); };
 const dots = () => `<div class="dots" role="img" aria-label="${run.length + 1} / 5">${[0, 1, 2, 3, 4].map((i) => `<i class="${i === run.length ? 'now' : ''}" ${run[i] ? `style="background:${COLOURS[run[i].emotion]}"` : ''}></i>`).join('')}</div>`;
 async function guess() {
-  nav('guess'); show(`<p>${t('loading')}</p>`); actor.set('hidden', 'still', 'A hidden speaker'); paint(null);
+  nav('guess'); view = startGuess; show(`<p>${t('loading')}</p>`); actor.set('hidden', 'still', 'A hidden speaker'); paint(null);
   const here = screen; let r, clip;
   try {
     const q = new URLSearchParams({ lang, session, heard: [...heard].join(',') });
@@ -139,7 +149,7 @@ async function guess() {
     show(`<h2>${t('empty')}</h2>${chips()}<button class="go" id="a">${t('recordToo')}</button>`);
     actor.set('person', 'confused'); onChips(startGuess); $('#a').onclick = act; return;
   }
-  if (known(r.lang) && r.lang !== lang) setLang(r.lang);
+  if (known(r.lang) && r.lang !== lang) { lang = r.lang; frame(); } // a friend's clip: follow it, but keep the player's own choice saved
   show(`${dots()}<p class="say">${esc(r.text)}</p>${r.roman ? `<p class="note">${esc(r.roman)}</p>` : ''}${playBtn('v', UI[ui()].listen)}<div id="ask"></div>`);
   player($('#v'), clip)();
   const now = screen, ask = $('#ask'); let e = null;
@@ -209,7 +219,7 @@ async function toWav(blob) {
 const base64 = (buf) => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = no; f.readAsDataURL(new Blob([buf])); });
 
 async function act() {
-  nav('act'); show(`<p>${t('loading')}</p>`); actor.set('person', 'still'); paint(null);
+  nav('act'); view = act; show(`<p>${t('loading')}</p>`); actor.set('person', 'still'); paint(null);
   const here = screen; let l;
   try { l = await api('line?lang=' + lang); } catch (e) { if (here === screen) fail(e, act); return; }
   if (here !== screen) return;
@@ -252,7 +262,7 @@ function sent({ id }) {
 async function erase(ids, then) { const mine = box.get('mine', []); try { for (const c of mine.filter((x) => ids.includes(x.id))) await api('delete', c); box.set('mine', mine.filter((x) => !ids.includes(x.id))); then(); } catch (e) { fail(e); } }
 
 async function map(which = 'all') {
-  nav('map'); show('<p>Counting guesses…</p>', false); const here = screen; let s;
+  nav('map'); view = () => map(which); show('<p>Counting guesses…</p>', false); const here = screen; let s;
   try { s = await api('stats'); } catch (e) { if (here === screen) fail(e, () => map(which)); return; }
   if (here !== screen) return;
   const v = which === 'all' ? s.all : s.langs[which], pct = (x) => Math.round(x * 100), many = v.bulbul.n + v.human.n, need = s.minGuesses * 10;
@@ -271,7 +281,7 @@ async function map(which = 'all') {
   $('#lang').value = which; $('#lang').onchange = (e) => map(e.target.value); $('#g').onclick = startGuess;
 }
 async function about(english) {
-  nav(''); const mine = box.get('mine', []); let own = {};
+  nav(''); view = () => about(); const mine = box.get('mine', []); let own = {};
   if (!english && ui() !== 'en') { const here = screen; try { own = await api('words?lang=' + ui()); } catch { /* English is always there */ } if (here !== screen) return; }
   const p = (k) => `<p>${esc(own[k] || ABOUT[k])}</p>`;
   show(`<h1>How it works</h1>${own.a1 ? '<p class="note">Translated by Sarvam Translate. <button class="link" id="en">Read in English</button></p>' : ''}${p('a1')}${p('a2')}${p('a3')}
@@ -283,5 +293,6 @@ async function about(english) {
 }
 $$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ guess: startGuess, act, map: () => map() })[b.dataset.go](); }; });
 addEventListener('hashchange', () => (location.hash === '#about' ? about() : home()));
+$('#langBtn').onclick = pickLang; $('#langShut').onclick = () => $('#langBox').close(); $('#langBox').onclick = (e) => { if (e.target.id === 'langBox') e.target.close(); };
 $('#shut').onclick = () => $('#help').close(); $('#helpBtn').onclick = () => { $('#help').showModal(); $('#shut').focus(); }; $('#help').onclick = (e) => { if (e.target.id === 'help') e.target.close(); };
 loadReady().then(() => { frame(); if (screen === 0) (location.hash === '#about' ? about : challenge ? startGuess : home)(); });

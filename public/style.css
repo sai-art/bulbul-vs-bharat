@@ -123,3 +123,23 @@ h1 span { display: inline-block; }
   .rowwrap { margin-inline: 0; } .rowwrap .langs { flex-wrap: wrap; padding-inline: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* The language button: on every screen, and large on the home page */
+.globe { width: 21px; height: 21px; flex: none; }
+#langBtn { display: flex; align-items: center; gap: 6px; white-space: nowrap; } #langBtn b { font-weight: 600; }
+.langpill { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 48px; padding: 5px 16px; border: 2px solid var(--ink); border-radius: 24px; background: #fff; font-weight: 700; text-align: left; line-height: 1.15; }
+.langpill span { flex: none; } .langpill em { margin-left: auto; text-align: right; font-style: normal; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .langpill small { display: block; font-size: .8rem; font-weight: 500; color: var(--quiet); }
+.home #langBtn { display: none; }
+#langBox { width: min(100% - 24px, 520px); max-height: calc(100dvh - 24px); overflow: auto; } #langT { padding-right: 48px; } #langT small { display: block; font-size: 1rem; font-weight: 500; font-stretch: 100%; margin-top: 4px; }
+#langShut { position: absolute; right: 10px; top: 10px; width: 44px; height: 44px; border: 0; background: none; font-size: 1.9rem; line-height: 1; }
+#langList { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+#langList button { min-height: 54px; padding: 6px 12px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-weight: 700; line-height: 1.2; text-align: left; } #langList small { display: block; font-size: .86rem; font-weight: 500; color: var(--quiet); }
+#langList button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; } #langList button[aria-pressed=true] small { color: #d5e0ec; } #langList button:disabled { opacity: .4; }
+#langList button, #langBtn b, .langpill span { font-family: system-ui, 'Nirmala UI', sans-serif; }
+@media (max-width: 899px) {
+  .rowwrap { margin: -4px 0 14px; }
+  /* On phones it sits just under the menu, where there is room for the whole name */
+  #langBtn { position: absolute; right: 12px; top: calc(100% + 8px); min-height: 44px; padding: 4px 14px; border: 2px solid var(--ink); border-radius: 22px; background: #fff; font-size: 1rem; }
+  body:not(.staged) header { margin-bottom: 48px; }
+}
+@media (max-width: 480px) { .brand { white-space: normal; width: min-content; min-width: 4.2em; font-size: 1.12rem; } }
+@media (max-width: 380px) { html:not([lang=en]) .faces b { font-size: .78rem; } html[lang=ml] .faces b { font-size: .68rem; } }
