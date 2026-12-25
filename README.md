@@ -6,9 +6,20 @@ AI voices are usually scored by machines: was the word right, was the clip loud 
 
 Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 
-**Play it:** https://bulbul-vs-bharat.vercel.app
+**[Play it](https://bulbul-vs-bharat.vercel.app)** (free, no sign-up) or **[watch the demo](https://youtu.be/reAUWBGVyBI)**
 
-**Demo video:** coming soon.
+[![The home page: a bulbul bird, five faces to tap, and the words Guess the feeling. Spot the AI.](public/demo/share.png)](https://bulbul-vs-bharat.vercel.app)
+
+## Try it in one minute
+
+1. Open https://bulbul-vs-bharat.vercel.app. It opens in your phone's language if the game has it, otherwise in English. **Change language** is at the top.
+2. Tap the five faces. The AI says the same words in five feelings.
+3. Tap **Play**. Hear a voice, pick the feeling, then say: real person or AI?
+4. Tap **Record** to act a line yourself and send a friend the challenge link.
+
+| Guess the feeling | See the answer | Act a line yourself |
+| --- | --- | --- |
+| <img src="public/demo/guess.png" width="230" alt="A hidden speaker and five faces to choose from"> | <img src="public/demo/reveal.png" width="230" alt="The answer: the feeling was angry and the speaker was AI"> | <img src="public/demo/act.png" width="230" alt="A line to say with a sad feeling, and a Start recording button"> |
 
 ## What it does
 
@@ -62,6 +73,10 @@ The whole game, not only the voice, changes with the language. A language opens 
 - One guess per player per clip.
 - No percentage appears below 10 guesses. No winner is named while the 95% ranges overlap.
 - A report that contains a number we did not count is thrown away.
+
+## Where the test stands
+
+We started collecting guesses on 25 December 2026. There is no finding yet: a feeling shows a result only after 10 guesses. The [open data](https://bulbul-vs-bharat.vercel.app/api/data) always has the current count.
 
 ## Limits
 
