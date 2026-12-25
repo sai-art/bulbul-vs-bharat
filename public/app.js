@@ -116,8 +116,8 @@ async function hearGuide() {
   const b = $('#how'), l = ui(), here = screen; if (sound.button === b) return sound.stop();
   clearInterval(stopHome); sound.stop(); b.disabled = true;
   try {
-    const c = (guides[l] ||= await fetch('/api/audio?guide=' + l).then(async (r) => { if (!r.ok) throw new Error('The guide could not be loaded. Try again.'); const f = await r.blob(); let env = [0]; try { env = envelope(await toWav(f)); } catch { /* the voice still plays */ } return { url: URL.createObjectURL(f), env }; }));
-    if (here !== screen) return; b.disabled = false; actor.set('bulbul', 'happy', 'The bulbul explains how to play'); paint('happy');
+    const c = (guides[l] ||= await fetch('/api/audio?v=2&guide=' + l).then(async (r) => { if (!r.ok) throw new Error('The guide could not be loaded. Try again.'); const f = await r.blob(); let env = [0]; try { env = envelope(await toWav(f)); } catch { /* the voice still plays */ } return { url: URL.createObjectURL(f), env }; }));
+    if (here !== screen) return; b.disabled = false; bubble.hidden = true; actor.set('bulbul', 'happy', 'The bulbul explains how to play'); paint('happy');
     sound.button = b; b.classList.add('on'); sound.audio.src = c.url; sound.audio.onended = () => sound.stop();
     actor.level = () => (sound.button === b ? c.env[Math.floor(sound.audio.currentTime / .02)] || 0 : 0);
     await sound.audio.play();
