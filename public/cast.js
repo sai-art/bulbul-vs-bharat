@@ -134,11 +134,15 @@ export class Actor {
 
 /** Loads the 3D cast after the page is ready. Returns false on phones that should keep the flat one. */
 export async function enter3d(actor, panel, onPictures) {
-  const ask = new URLSearchParams(location.search).get('3d'); if (ask === '0' || (ask !== '1' && (calm.matches || navigator.connection?.saveData || (navigator.deviceMemory || 8) < 3))) return false;
+  const ask = new URLSearchParams(location.search).get('3d'), note = (v) => { try { v ? sessionStorage.setItem('3d', v) : sessionStorage.removeItem('3d'); } catch { /* private mode */ } };
+  let stuck = false; try { stuck = sessionStorage.getItem('3d') === 'starting'; } catch { /* private mode */ }
+  // If the page was closed or reloaded while 3D was starting, this phone keeps the flat cast.
+  if (ask !== '1') return false;
+  if (ask === '0' || (ask !== '1' && (stuck || calm.matches || navigator.connection?.saveData || (navigator.deviceMemory || 8) < 3))) return false;
   try {
-    const { Stage, portraits } = await import('/stage3d.js'), canvas = document.createElement('canvas'); canvas.className = 'stage'; canvas.setAttribute('aria-hidden', 'true');
-    const stage = new Stage(canvas); panel.insertBefore(canvas, panel.children[1]); actor.enter(stage, canvas, panel, ask === '1');
+    note('starting'); const { Stage, portraits } = await import('/stage3d.js'), canvas = document.createElement('canvas'); canvas.className = 'stage'; canvas.setAttribute('aria-hidden', 'true');
+    const stage = await new Stage(canvas).ready(); panel.insertBefore(canvas, panel.children[1]); actor.enter(stage, canvas, panel, ask === '1'); note('');
     setTimeout(async () => { try { Object.assign(pictures, await portraits(POSE)); onPictures?.(); } catch { /* the flat pictures stay */ } }, 900);
     return true;
-  } catch { actor.leave(); return false; }
+  } catch { actor.leave(); note(''); return false; }
 }

@@ -1,7 +1,7 @@
 // The same cast in 3D. The Actor in cast.js decides how everyone moves. This file only builds and lights the models.
 import * as T from '/vendor/three.js';
 const INK = 0x16243b, BLACK = 0x1b1b26, WHITE = 0xffffff, SUN = 0xffb800, CORAL = 0xf4452f;
-const mat = (color, more = {}) => new T.MeshStandardMaterial({ color, roughness: .68, metalness: 0, envMapIntensity: .16, ...more });
+const mat = (color, more = {}) => new T.MeshStandardMaterial({ color, roughness: .68, metalness: 0, ...more });
 const mesh = (geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, typeof m === 'number' ? mat(m) : m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
 const ball = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = mesh(new T.SphereGeometry(r, 40, 28), m, x, y, z); o.scale.set(sx, sy, sz); return o; };
 const pill = (r, len, m, x, y, z, rz = 0) => { const o = mesh(new T.CapsuleGeometry(r, len, 6, 16), m, x, y, z); o.rotation.z = rz; return o; };
@@ -89,7 +89,7 @@ function person() {
 
 /** The hidden speaker: a drop of ink whose surface is the sound. */
 function hidden() {
-  const geo = new T.SphereGeometry(.92, 72, 48), base = geo.attributes.position.array.slice(), blob = mesh(geo, mat(INK, { roughness: .22, metalness: .15, envMapIntensity: 1.1 }));
+  const geo = new T.SphereGeometry(.92, 72, 48), base = geo.attributes.position.array.slice(), blob = mesh(geo, mat(INK, { roughness: .3 }));
   const white = mat(WHITE, { roughness: .2 }), eyes3 = [-1, 1].map((s) => { const w = ball(.17, white, 0, 0, 0, .9, 1.1, .5), q = ball(.08, mat(INK), 0, 0, .09, 1, 1, .4), g = group(w, q); g.position.set(s * .32, .08, .9); g.rotation.y = s * .25; return { g, q }; }), mouth = ball(.2, white, 0, -.36, .86, 1, .2, .3);
   const top = group(blob, ...eyes3.map((e) => e.g), mouth);
   return {
@@ -115,7 +115,7 @@ const WEAR = {
   teacher: () => { const g = mat(SUN, { roughness: .3 }), l = ring(.24, .035, g), r = ring(.24, .035, g), b = pill(.03, .1, g, 0, .11, .73, Math.PI / 2); l.position.set(-.34, .08, .68); r.position.set(.34, .08, .68); l.rotation.y = -.25; r.rotation.y = .25; const book = group(box(.78, .56, .12, CORAL, 0, 0, 0, .04), box(.5, .07, .02, WHITE, 0, .1, .07, .008), box(.34, .07, .02, WHITE, -.08, -.04, .07, .008)); book.position.set(0, -1.32, .82); book.rotation.set(-.2, 0, .08); return { head: [l, r, b], chest: [book] }; },
   story: () => { const c = mat(0x8f6fe8), p = mat(WHITE), half = (s) => { const g = group(box(.58, .5, .06, c, 0, 0, -.03, .03), box(.52, .44, .07, p, 0, .01, .02, .02), ...[.12, .02, -.08].map((y) => box(.34, .035, .01, 0x9aa7ba, 0, y, .06, .004))); g.position.set(s * .27, 0, 0); g.rotation.y = -s * .45; return g; }, b = group(half(-1), half(1)); b.position.set(0, -1.32, .92); b.rotation.x = -.45; const st = [[-1.02, .68, .16], [1, .84, .2], [.98, .1, .11]].map(([x, y, r]) => { const m = mesh(star(r, .03), mat(SUN, { emissive: SUN, emissiveIntensity: .25 }), x, y, 0); m.userData.float = x * 3; return m; }); return { chest: [b], air: st }; },
   music: () => { const c = mat(CORAL, { roughness: .3 }), band = ring(.79, .07, c, Math.PI), cups = [-1, 1].map((s) => { const g = mesh(new T.CylinderGeometry(.21, .21, .17, 32), c, s * .79, 0, 0); g.rotation.z = Math.PI / 2; const pad = mesh(new T.CylinderGeometry(.17, .17, .12, 32), INK, s * .7, 0, 0); pad.rotation.z = Math.PI / 2; return group(g, pad); }), note = group(ball(.1, INK, -.12, -.2, 0, 1.2, .9, .7), ball(.1, INK, .18, -.14, 0, 1.2, .9, .7), pill(.025, .38, INK, -.03, .02, 0), pill(.025, .38, INK, .27, .08, 0), box(.34, .09, .05, INK, .12, .26, 0, .02)); note.position.set(1.12, .72, 0); note.userData.float = 1; return { head: [band, ...cups], air: [note] }; },
-  health: () => { const c = mat(0x2fb58f, { roughness: .35 }), r = ring(.42, .05, c, Math.PI * 1.2), a = group(r); r.rotation.z = Math.PI - .31; a.position.set(0, -.95, .64); a.rotation.x = -.42; const stem = pill(.045, .14, c, 0, -1.42, .8), d = mesh(new T.CylinderGeometry(.13, .13, .07, 32), mat(0xdfe7ee, { metalness: .6, roughness: .25 }), 0, -1.56, .84); d.rotation.x = Math.PI / 2 - .15; return { chest: [a, stem, d] }; },
+  health: () => { const c = mat(0x2fb58f, { roughness: .35 }), r = ring(.42, .05, c, Math.PI * 1.2), a = group(r); r.rotation.z = Math.PI - .31; a.position.set(0, -.95, .64); a.rotation.x = -.42; const stem = pill(.045, .14, c, 0, -1.42, .8), d = mesh(new T.CylinderGeometry(.13, .13, .07, 32), mat(0xdfe7ee, { roughness: .25 }), 0, -1.56, .84); d.rotation.x = Math.PI / 2 - .15; return { chest: [a, stem, d] }; },
   calendar: () => { const g = group(box(.84, .74, .1, WHITE, 0, 0, 0, .05), box(.84, .2, .12, CORAL, 0, .28, .005, .05), ...[-.22, .22].map((x) => pill(.035, .1, INK, x, .4, .03)), ...[[-.24, .05], [0, .05], [.24, .05], [-.24, -.17], [.24, -.17]].map(([x, y]) => ball(.05, INK, x, y, .055, 1, 1, .4)), ball(.085, CORAL, 0, -.17, .055, 1, 1, .4)); g.position.set(0, -1.34, .84); g.rotation.set(-.2, 0, -.07); return { chest: [g] }; },
   cook: () => { const w = mat(WHITE, { roughness: .75 }), b = mesh(new T.CylinderGeometry(.44, .4, .34, 40), w, 0, .74, -.02), puffs = [[-.3, 1.05, .05, .29], [.3, 1.05, .05, .29], [0, 1.18, .02, .34], [0, 1.03, .27, .27], [0, 1.03, -.28, .28]].map(([x, y, z, r]) => ball(r, w, x, y, z)); return { head: [b, ...puffs], bald: true }; },
   practice: () => { const c = mat(0x8f6fe8, { roughness: .3 }), band = ring(.78, .055, c, Math.PI), cups = [-1, 1].map((s) => { const m = mesh(new T.CylinderGeometry(.18, .18, .15, 32), c, s * .77, 0, 0); m.rotation.z = Math.PI / 2; return m; }), arm = pill(.03, .62, c, -.62, -.3, .42); arm.rotation.set(-.95, .3, .35); return { head: [band, ...cups, arm, ball(.08, INK, -.36, -.47, .72)] }; },
@@ -137,13 +137,18 @@ export class Stage {
     this.canvas = canvas; this.ratio = ratio;
     const r = this.r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: still, powerPreference: 'high-performance' });
     r.setPixelRatio(ratio); r.shadowMap.enabled = shadows; r.shadowMap.type = T.PCFShadowMap;
-    const s = this.scene = new T.Scene(), pm = new T.PMREMGenerator(r); s.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; pm.dispose();
+    const s = this.scene = new T.Scene();
     this.cam = new T.PerspectiveCamera(20, 1, .1, 60);
-    s.add(new T.HemisphereLight(0xffffff, 0x9db0cf, 1.25)); const key = new T.DirectionalLight(0xfff1dc, 1.95); key.position.set(-2.6, 3.6, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -4 }); key.shadow.radius = 5; key.shadow.bias = -.0004; key.shadow.normalBias = .03;
+    s.add(new T.HemisphereLight(0xffffff, 0x9db0cf, 1.6)); const key = new T.DirectionalLight(0xfff1dc, 2.0); key.position.set(-2.6, 3.6, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -4 }); key.shadow.radius = 5; key.shadow.bias = -.0004; key.shadow.normalBias = .03;
     const rim = this.rim = new T.DirectionalLight(0xffffff, 1.6); rim.position.set(3.4, 2, -4); s.add(key, rim);
     this.pod = new T.Group(); const p1 = mesh(new T.CylinderGeometry(1.25, 1.25, 7, 72), WHITE, 0, -6.42, 0), p2 = mesh(new T.CylinderGeometry(1.31, 1.31, .16, 72), INK, 0, -3.0, 0); this.pod.add(p1, p2); s.add(this.pod);
     this.rings = [0, 1, 2].map(() => { const o = ring(1, .022, new T.MeshBasicMaterial({ color: WHITE, transparent: true, opacity: 0 })); o.castShadow = o.receiveShadow = false; o.position.z = -1; s.add(o); return o; });
     this.models = {}; this.hold = new T.Group(); s.add(this.hold); this.spin = 0; this.turn = [0, 0]; this.air = {}; this.bits = []; this.dummy = new T.Object3D();
+  }
+  /** Prepares every kind of surface in the background, so that the page never waits for the graphics chip. */
+  async ready() {
+    const all = ['bulbul', 'person', 'hidden'].map((k) => this.who(k).all), one = new T.InstancedMesh(new T.BoxGeometry(.1, .1, .1), mat(WHITE), 1), two = new T.InstancedMesh(new T.BoxGeometry(.1, .1, .1), mat(WHITE, { side: T.DoubleSide }), 1); one.setColorAt(0, new T.Color(WHITE)); two.setColorAt(0, new T.Color(WHITE));
+    this.size(64, 64, 20, 32, 32); this.scene.add(...all, one, two); await this.r.compileAsync(this.scene, this.cam); this.scene.remove(...all, one, two); one.dispose(); two.dispose(); return this;
   }
   size(w, h, unit, cx, cy) {
     // unit is the number of screen pixels in one model unit, and (cx, cy) is where the middle of the head goes.
@@ -189,13 +194,13 @@ export class Stage {
   }
   /** Fewer pixels and no shadows, for phones that need it. */
   lighter() { this.r.setPixelRatio(1); this.r.setSize(this.w, this.h, false); this.r.shadowMap.enabled = false; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
-  close() { this.scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.scene.environment?.dispose(); this.r.dispose(); this.r.forceContextLoss(); }
+  close() { this.scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.r.dispose(); this.r.forceContextLoss(); }
 }
 
 /** Still pictures of every agent, made once on the visitor's own phone. */
 export async function portraits(POSE) {
   const LOOK = { wish: 'happy', guide: 'happy', teacher: 'happy', story: 'fear', music: 'happy', health: 'still', calendar: 'still', cook: 'happy', practice: 'angry', own: 'happy' }, out = {};
-  const canvas = document.createElement('canvas'), stage = new Stage(canvas, { ratio: 1, still: true }); stage.quiet = true; stage.size(360, 300, 86, 180, 122);
+  const canvas = document.createElement('canvas'), stage = await new Stage(canvas, { ratio: 1, still: true }).ready(); stage.quiet = true; stage.size(360, 300, 86, 180, 122);
   for (const [agent, feeling] of Object.entries(LOOK)) {
     const a = { kind: 'bulbul', feeling, wears: agent, t: .52, loud: 0, look: [agent === 'practice' ? -.3 : .45, .1], wave: [] };
     stage.turn = [...a.look]; stage.spin = 0; stage.down = 0; stage.draw(a, [...POSE[feeling]], { x: 0, y: 0, r: 0, s: 1, dt: .5 }); stage.spin = 0; stage.draw(a, [...POSE[feeling]], { x: 0, y: 0, r: 0, s: 1, dt: .5 });

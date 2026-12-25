@@ -8,7 +8,7 @@ export async function makeClip({ wav, env, text, agent, feeling, title, colour, 
   if (!type) throw new Error('This browser cannot make videos. Try Chrome.');
   await document.fonts.load('800 60px Anek').catch(() => {});
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const g = canvas.getContext('2d');
-  const pic = document.createElement('canvas'), stage = new Stage(pic, { ratio: 1, still: true }), actor = new Actor(document.createElement('div'), { manual: true });
+  const pic = document.createElement('canvas'), stage = await new Stage(pic, { ratio: 1, still: true }).ready(), actor = new Actor(document.createElement('div'), { manual: true });
   actor.stage = stage; actor.box = [W, 800, 172, W / 2, 335]; actor.set('bulbul', feeling, '', agent); actor.look = [.12, 0];
   const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); const voice = await ac.decodeAudioData(wav.slice(0)), out = ac.createMediaStreamDestination(), src = ac.createBufferSource(); src.buffer = voice; src.connect(out);
   // Words appear as they are spoken. The timing is an estimate from the length of each word.
