@@ -56,6 +56,10 @@ test('the home page example is one AI line in five feelings, and is not used in 
   for (let i = 0; i < 5; i++) { const [, r] = await send(`/api/round?lang=mr&session=${me}&heard=${heard}`); assert.ok(!heard.includes(r.id)); await send('/api/vote', { id: r.id, session: me, guess: 'sad', saysHuman: false }); }
   assert.ok(heard.includes((await send(`/api/round?lang=mr&session=${me}&heard=${heard}`))[1].id));
 });
+test('the free hosting plan takes at most 12 server files', async () => {
+  const { readdir } = await import('node:fs/promises');
+  assert.ok((await readdir(new URL('../api', import.meta.url))).length <= 12);
+});
 test('setup needs the admin code', async () => {
   assert.equal((await send('/api/admin', { action: 'status' }))[0], 401);
   assert.equal((await admin({ action: 'status' }))[0], 200);
@@ -161,12 +165,12 @@ test('setup errors tell the owner what to do', () => {
 });
 test('confidence, one blind rating and the reasons are counted once, and a note stays private', async () => {
   const [, c] = await admin({ action: 'voice', lineId: 'od-who', emotion: 'sad' }), s = sid(), of = async () => (await send('/api/stats'))[1];
-  assert.equal((await send('/api/why', { id: c.id, session: s, reasons: ['robotic'] }))[1].counted, false); // no guess yet
+  assert.equal((await send('/api/vote', { id: c.id, session: s, reasons: ['robotic'] }))[1].counted, false); // no guess yet
   await send('/api/vote', { id: c.id, session: s, guess: 'sad', saysHuman: true, sure: true, rate: ['natural', 'partly'] });
   await send('/api/vote', { id: c.id, session: sid(), guess: 'sad', saysHuman: false, sure: 'maybe', rate: ['natural', 'rubbish'] }); // odd extras are ignored, the guess counts
-  assert.equal((await send('/api/why', { id: c.id, session: s, reasons: ['robotic', 'pauses', 'made-up'], note: 'private words' }))[1].counted, true);
-  assert.equal((await send('/api/why', { id: c.id, session: s, reasons: ['robotic'] }))[1].counted, false);
-  assert.equal((await send('/api/why', { id: c.id, session: s, reasons: ['made-up'] }))[0], 400);
+  assert.equal((await send('/api/vote', { id: c.id, session: s, reasons: ['robotic', 'pauses', 'made-up'], note: 'private words' }))[1].counted, true);
+  assert.equal((await send('/api/vote', { id: c.id, session: s, reasons: ['robotic'] }))[1].counted, false);
+  assert.equal((await send('/api/vote', { id: c.id, session: s, reasons: ['made-up'] }))[0], 400);
   const now = await of(), od = now.card;
   assert.deepEqual(od.ratings.od.bulbul.natural, [0, 1, 0]); assert.deepEqual(od.sure.od.bulbul.sure, { n: 1, felt: 1, knew: 0 }); assert.equal(od.sure.od.bulbul.unsure.n, 0);
   assert.equal(od.reasons.od.bulbul.people, 1); assert.equal(od.reasons.od.bulbul.robotic, 1); assert.equal(now.langs.od.bulbul.n, 2); assert.equal(now.langs.od.bulbul.asHuman, 1);
@@ -183,8 +187,8 @@ test('the open human baseline is taken once, checked by its label, and played on
     if (u.includes('/rows?')) { const b = BASELINE.find((x) => u.endsWith('offset=' + x.row)); return new Response(JSON.stringify({ rows: [{ row: { text: wrong ? 'F_09_X_S_1_SAD_1' : `${b.sex}_${String(b.speaker).padStart(2, '0')}_X_S_${b.sentence}_${b.emotion.toUpperCase()}_1`, audio: [{ src: 'https://datasets-server.huggingface.co/a.wav' }] } }] })); }
     return new Response(tone());
   };
-  assert.equal((await send('/api/baseline'))[1].have, 0); wrong = false;
-  let r; for (let i = 0; i < 9; i++) [, r] = await send('/api/baseline'); globalThis.fetch = real;
+  assert.equal((await send('/api/ready?baseline=1'))[1].have, 0); wrong = false;
+  let r; for (let i = 0; i < 9; i++) [, r] = await send('/api/ready?baseline=1'); globalThis.fetch = real;
   assert.deepEqual(r, { have: 24, of: 24 });
   const people = (await admin({ action: 'status' }))[1].clips.filter((c) => c.from === 'subesco'); assert.equal(people.length, 24);
   const played = async () => { const s = sid(), seen = []; for (;;) { const [, x] = await send(`/api/round?lang=bn&session=${s}`); if (x.done) return seen; seen.push(x.id); await send('/api/vote', { id: x.id, session: s, guess: 'sad', saysHuman: false }); } };
