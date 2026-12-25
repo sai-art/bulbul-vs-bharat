@@ -6,6 +6,7 @@ import { calls, installMock, mock, tone } from './mock.js';
 import { factsFrom, onlyKnownNumbers, range, verdict, weakest } from '../lib/game.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '../public/languages.js';
 import { BASELINE, isRow } from '../lib/baseline.js';
+import { ACTIONS, AGENTS, cut, readReply } from '../lib/agents.js';
 import { explain } from '../api/admin.js';
 import { EMOTIONS, LANGS, LINES } from '../lib/config.js';
 import { prepare, readWav } from '../lib/wav.js';
@@ -31,7 +32,7 @@ test('the page and the server know the same languages and feelings', () => {
 });
 test('Sarvam Translate writes the long page and reads each line back in English', async () => {
   await admin({ action: 'words', lang: 'ta' });
-  assert.match((await send('/api/words?lang=ta'))[1].a1, /^\[ta-IN\]/);
+  assert.match((await send('/api/ready?words=ta'))[1].a1, /^\[ta-IN\]/);
   assert.match((await admin({ action: 'check', lineId: 'ta-who' }))[1].english, /^\[en-IN\]/);
 });
 test('only languages with a voice for every feeling are offered', async () => {
@@ -207,4 +208,55 @@ test('no winner is named when the ranges overlap', () => {
 test('human and Bulbul clips leave in the same format', () => {
   const { wav } = prepare(tone(1, 200, 0.1)); const { rate, samples } = readWav(wav);
   assert.equal(rate, 16000); assert.ok(Math.abs(Math.max(...samples) - 0.89) < 0.01);
+});
+
+const say = (over = {}) => send('/api/agent', { do: 'talk', session: sid(), agent: 'teacher', lang: 'en', text: 'How do plants eat?', now: '2026-12-25T19:30', ...over });
+test('an agent answers, gets a voice, and is rated once per visitor, only after the voice was made', async () => {
+  mock.reply = { say: 'Plants make food from <sad>sunlight</sad>. Try a question!', feeling: 'happy', quiz: { show: true, question: 'What do plants need?', options: ['Sunlight', 'Shoes', 'Salt'], answer: 0 } };
+  const [status, r] = await say(); assert.equal(status, 200);
+  assert.equal(r.say, 'Plants make food from sunlight. Try a question!'); assert.equal(r.feeling, 'happy'); assert.equal(r.action.kind, 'quiz'); assert.equal(r.action.answer, 0);
+  const s = sid(), rate = (session, fit = 'yes') => send('/api/agent', { do: 'rate', session, id: r.id, fit });
+  assert.equal((await rate(s))[0], 409);
+  const voice = () => fetch(base + '/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'voice', session: s, id: r.id, text: 'Say something else' }) });
+  const v = await voice(); assert.equal(v.headers.get('content-type'), 'audio/wav'); assert.ok(readWav(Buffer.from(await v.arrayBuffer())).samples.length > 1000);
+  const spoken = calls.at(-1).body; assert.match(spoken.text, /^<happy>Plants make/); assert.equal(spoken.speaker, 'payal_en_edtech');
+  await voice(); assert.equal((await voice()).status, 429);
+  assert.equal((await rate(s))[1].counted, true); assert.equal((await rate(s, 'no'))[1].counted, false); assert.equal((await rate(s, 'maybe'))[0], 400);
+  assert.deepEqual((await send('/api/stats'))[1].card.fit.en.teacher, [1, 0, 0]);
+  assert.equal((await send('/api/agent', { do: 'voice', session: s, id: 'f'.repeat(16) }))[0], 404);
+});
+test('a message that needs care gets a fixed notice and never reaches the writer', async () => {
+  for (const kind of ['emergency', 'selfharm', 'medicine', 'unsafe']) {
+    mock.guard = { ok: 0.3, [kind]: 0.7 }; const before = calls.length;
+    const [, r] = await say({ agent: 'health', text: 'test' });
+    assert.equal(r.notice, kind); assert.equal(r.say, undefined); assert.ok(calls.slice(before).every((c) => c.path === '/v2/systemone'));
+  }
+  mock.guard = { ok: 1 };
+});
+test('agents refuse a bad answer, bad input and forged history', async () => {
+  mock.reply = 'not json'; assert.equal((await say())[0], 502);
+  mock.reply = { say: 'Fine.', feeling: 'furious' }; assert.equal((await say())[1].feeling, 'calm');
+  assert.equal((await say({ agent: 'toString' }))[0], 400); assert.equal((await say({ lang: 'xx' }))[0], 400); assert.equal((await say({ text: '  ' }))[0], 400);
+  assert.equal((await say({ agent: 'own' }))[0], 400);
+  assert.equal((await say({ agent: 'own', own: { name: 'Ravi', job: 'Teach me chess openings' }, past: [{ me: 'yes', text: 'x'.repeat(900) }, { role: 'system', text: '' }] }))[0], 200);
+  const sent = calls.at(-1).body; assert.match(sent.messages[0].content, /"job":"Teach me chess openings"/); assert.equal(sent.messages.length, 3); assert.equal(sent.messages[1].role, 'assistant'); assert.ok(sent.messages[1].content.length <= 321); assert.equal(sent.reasoning_effort, null);
+});
+test('a visitor can speak to an agent', async () => {
+  mock.transcript = 'Tell me a story'; mock.reply = { say: 'Once, a kite lost its string.', feeling: 'sad' };
+  const [, r] = await say({ agent: 'story', text: undefined, audio: tone().toString('base64') }); assert.equal(r.heard, 'Tell me a story'); mock.transcript = null;
+});
+test('extras are checked by code: dates, quizzes, tunes and lists', () => {
+  const now = '2026-12-25T19:30', event = (o) => ACTIONS.event.clean({ title: 'Dentist', date: '2026-12-26', time: '10:00', minutes: 30, ...o }, now);
+  assert.deepEqual(event({}), { title: 'Dentist', date: '2026-12-26', time: '10:00', minutes: 30 });
+  for (const bad of [{ date: '2026-02-30' }, { date: '2026-12-24' }, { time: '25:00' }, { title: '' }, { date: 'tomorrow' }]) assert.equal(event(bad), null, JSON.stringify(bad));
+  assert.equal(ACTIONS.quiz.clean({ question: 'Q', options: ['a', 'a', 'b'], answer: 0 }), null); assert.equal(ACTIONS.quiz.clean({ question: 'Q', options: ['a', 'b', 'c'], answer: 3 }), null);
+  assert.deepEqual(ACTIONS.tune.clean({ notes: ['S', 'R', 'X', 'G', 'P'] }).steps, [0, 2, 4, 7]); assert.equal(ACTIONS.list.clean({ title: 'T', items: ['one'] }), null);
+  assert.equal(readReply('calendar', JSON.stringify({ say: 'Done.', feeling: 'calm', event: { show: false } }), now).action, null);
+  assert.ok(cut('One. Two is a much longer sentence here.', 20).length <= 21); assert.equal(Object.keys(AGENTS).length, 10);
+});
+test('the owner can pause the agents, and the day has a limit', async () => {
+  mock.reply = { say: 'Fine.', feeling: 'calm' };
+  await admin({ action: 'agents', off: true }); assert.equal((await say())[0], 503); assert.equal((await admin({ action: 'status' }))[1].agents.off, true);
+  await admin({ action: 'agents', off: false }); assert.equal((await say())[0], 200);
+  process.env.DAILY_AGENT_REPLIES = '1'; assert.equal((await say())[0], 429); delete process.env.DAILY_AGENT_REPLIES;
 });
