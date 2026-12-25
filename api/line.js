@@ -4,7 +4,7 @@ import { Stop, handler } from '../lib/http.js';
 
 export default handler('GET', async (req) => {
   if (!Object.hasOwn(LANGS, req.query.lang)) throw new Stop(400, 'Choose a language.');
-  const lines = await fairLines(req.query.lang);
+  const lines = (await fairLines(req.query.lang)).filter((l) => !l.matched);
   const line = lines[Math.floor(Math.random() * lines.length)];
   return { id: line.id, text: line.text, roman: line.roman, emotion: EMOTIONS[Math.floor(Math.random() * EMOTIONS.length)] };
 });

@@ -37,7 +37,7 @@ export default handler('POST', async (req) => {
       return {
         ready: { sarvamKey: Boolean(process.env.SARVAM_API_KEY), voiceModel: Boolean(process.env.TTS_MODEL), database: isSaved() },
         emotions: EMOTIONS, lines: LINES.map((l, i) => ({ ...l, voice: voiceFor(l.lang), check: checks[i] && JSON.parse(checks[i]) })),
-        words: Object.fromEntries(langs.map((l, i) => [l, words[i] && JSON.parse(words[i])])), report: report && JSON.parse(report), clips, weakest: weakest(await stats()), takes: TAKES.map((t) => t.name)
+        words: Object.fromEntries(langs.map((l, i) => [l, words[i] && JSON.parse(words[i])])), report: report && JSON.parse(report), clips, weakest: weakest(await stats()), notes: (await one('LRANGE', 'notes', 0, -1)).map((n) => JSON.parse(n)).slice(-60).reverse(), takes: TAKES.map((t) => t.name)
       };
     }
     if (action === 'remove') { const clip = await getClip(String(id)); if (clip) await removeClip(clip); return { ok: true }; }
@@ -54,7 +54,7 @@ export default handler('POST', async (req) => {
       await one('SET', `check:${line.id}`, JSON.stringify(check));
       return check;
     }
-    if (action === 'voice' && line && EMOTIONS.includes(emotion) && TAKES[take]) {
+    if (action === 'voice' && line && (line.emotions || EMOTIONS).includes(emotion) && TAKES[take]) {
       const made = prepare(await perform(line, emotion, take));
       const old = (await load(await one('SMEMBERS', `pool:${line.lang}:bulbul:${emotion}`))).filter((c) => c.line === line.id && (c.take || 0) === take);
       const clip = await saveClip({ line, emotion, src: 'bulbul', wav: made.wav, take });
@@ -72,7 +72,7 @@ export default handler('POST', async (req) => {
     // Clears practice guesses before launch. Voices and recordings stay.
     if (action === 'reset' && req.body.confirm === 'RESET') {
       const ids = (await allClips()).map((c) => c.id);
-      await one('DEL', 'tally', 'source', 'takes', 'votes', 'report', ...ids.flatMap((x) => [`clipvotes:${x}`, `voted:${x}`]));
+      await one('DEL', 'tally', 'source', 'takes', 'votes', 'report', 'ratings', 'sure', 'reasons', 'matched', 'notes', ...ids.flatMap((x) => [`clipvotes:${x}`, `voted:${x}`, `why:${x}`]));
       return { ok: true };
     }
     if (action === 'report') {
