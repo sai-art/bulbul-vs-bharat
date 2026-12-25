@@ -32,7 +32,7 @@ async function talk(req) {
   const now = /^20\d\d-\d\d-\d\dT\d\d:\d\d$/.test(req.body.now || '') && !Number.isNaN(Date.parse(req.body.now + 'Z')) ? req.body.now : new Date(Date.now() + 198e5).toISOString().slice(0, 16);
 
   // Prism goes first. A message that needs care gets a fixed, checked notice and never reaches the writer.
-  const notice = await guard(message, mine ? `${mine.name}: ${mine.job}` : agent, before.at(-1)?.text || '');
+  const notice = await guard(message, mine ? `${mine.name}: ${mine.job}` : AGENTS[agent].job, before.at(-1)?.text || '');
   if (notice !== 'ok') return { heard: message, notice };
   const ask = { agent, lang, own: mine, now, past: before, message };
   const reply = readReply(agent, await converse(ask), now) || readReply(agent, await converse(ask), now);
