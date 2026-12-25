@@ -44,6 +44,7 @@ Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, O
 
 - This is a public game, not a controlled study. Players choose to take part.
 - Room noise can hint that a clip is human. That affects "who spoke" more than the feeling.
+- The lines are neutral on purpose. An expressive voice does better when the words fit the feeling, so this is a hard test for Bulbul, and the same hard test for people.
 - One Bulbul voice per language so far, so a result may describe that voice and not the whole model.
 - Lines and translations still need a check by native speakers in some languages.
 

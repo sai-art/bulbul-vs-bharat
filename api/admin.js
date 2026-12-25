@@ -21,7 +21,7 @@ export function explain(e) {
     403: 'Sarvam refused the key for this. Check SARVAM_API_KEY, and check that your account has access to the model in TTS_MODEL.',
     404: 'Sarvam does not know this model. Compare TTS_MODEL with your access message, letter by letter.',
     429: 'Too many requests or no credits left. Wait a minute, then press the button again.'
-  }[e.sarvam] || (e.path === '/text-to-speech' && [400, 422].includes(e.sarvam) ? 'Sarvam did not accept the voice or the model. Compare TTS_MODEL with your access message.' : 'Something failed. Press the button again. If it repeats, send this message to Claude.');
+  }[e.sarvam] || (e.path === '/text-to-speech' && e.sarvam === 422 ? 'The expressive voice is not switched on for your Sarvam account. Ask on the hackathon Discord to enable it for the account that made this key.' : e.path === '/text-to-speech' && e.sarvam === 400 ? 'Sarvam did not accept the model, the voice or a setting. Check TTS_MODEL first.' : e.name === 'TimeoutError' ? 'Sarvam took too long to answer. Press the button again.' : 'Something failed. Press the button again. If it repeats, send this message to Claude.');
   return `${why} Details: ${e.message}`;
 }
 

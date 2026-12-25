@@ -95,7 +95,8 @@ test('the map stays quiet until there are enough guesses', async () => {
 test('a rematch keeps the first voice, changes the delivery and is scored on its own', async () => {
   const [, s] = await send('/api/stats'); assert.deepEqual(weakest(s), []);
   const [, a] = await admin({ action: 'voice', lineId: 'kn-who', emotion: 'fear' }), [, b] = await admin({ action: 'voice', lineId: 'kn-who', emotion: 'fear', take: 2 });
-  assert.equal(calls.at(-1).body.pace, 1.15);
+  assert.equal(calls.at(-1).body.speaker, 'shubh_enhi_companion'); assert.equal(calls.at(-1).body.temperature, undefined);
+  await admin({ action: 'voice', lineId: 'kn-who', emotion: 'fear', take: 1 }); assert.equal(calls.at(-1).body.pace, 1.15);
   for (let i = 0; i < 10; i++) { await send('/api/vote', { id: a.id, session: sid(), guess: i < 3 ? 'fear' : 'sad', saysHuman: false }); await send('/api/vote', { id: b.id, session: sid(), guess: i < 8 ? 'fear' : 'sad', saysHuman: false }); }
   const [, after] = await send('/api/stats'); const r = after.rematches.find((x) => x.lang === 'kn');
   assert.deepEqual(r.takes.map((x) => x.share), [0.3, 0.8]);
@@ -113,7 +114,7 @@ test('the report is refused early, and thrown away if it invents a number', asyn
   assert.equal((await send('/api/stats'))[1].report.text, mock.report);
 });
 test('setup errors tell the owner what to do', () => {
-  assert.match(explain({ sarvam: 404, path: '/text-to-speech', message: 'x' }), /TTS_MODEL/); assert.match(explain({ sarvam: 402, message: 'x' }), /credits/); assert.match(explain({ setup: true, message: 'TTS_MODEL is not set' }), /redeploy/);
+  assert.match(explain({ sarvam: 404, path: '/text-to-speech', message: 'x' }), /TTS_MODEL/); assert.match(explain({ sarvam: 422, path: '/text-to-speech', message: 'x' }), /not switched on/); assert.match(explain({ sarvam: 402, message: 'x' }), /credits/); assert.match(explain({ setup: true, message: 'TTS_MODEL is not set' }), /redeploy/);
 });
 test('no winner is named when the ranges overlap', () => {
   const s = (r, n) => ({ share: r / n, range: range(r, n) });
