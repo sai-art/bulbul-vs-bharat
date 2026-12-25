@@ -1,4 +1,4 @@
-import { Actor, COLOURS, face, portrait } from '/cast.js';
+import { enter3d, Actor, COLOURS, face, portrait } from '/cast.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '/languages.js';
 import { agentFactory } from '/agents.js';
 import { reportCard } from '/report.js';
@@ -100,7 +100,7 @@ function player(btn, clip, onPlay) {
 }
 const playBtn = (id, text) => `<button class="play" id="${id}" aria-label="${text}"><b></b><span class="bars" aria-hidden="true"></span></button>`;
 function burst(colour) {
-  if (calm()) return; const bits = $('#bits');
+  if (calm()) return; if (actor.stage) return actor.stage.celebrate(colour); const bits = $('#bits');
   for (let i = 0; i < 26; i++) { const b = document.createElement('i'); b.style.background = i % 3 ? '#fff' : colour; bits.append(b); const a = (i / 26) * 6.283, d = 130 + Math.random() * 150; b.animate([{ transform: `translate(-50%,-50%) rotate(${a}rad) translateY(-40px) scaleY(.3)`, opacity: 1 }, { transform: `translate(-50%,-50%) rotate(${a}rad) translateY(-${d}px) scaleY(${1 + Math.random()})`, opacity: 1, offset: .6 }, { transform: `translate(-50%,-50%) rotate(${a}rad) translateY(-${d + 40}px) scaleY(.2)`, opacity: 0 }], { duration: 900 + Math.random() * 400, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => b.remove(); }
 }
 async function share(text, url, file) {
@@ -321,10 +321,12 @@ async function about(english) {
   if ($('#en')) $('#en').onclick = () => about(true);
   if (mine.length) $('#d').onclick = () => erase(mine.map((x) => x.id), about); $('#g').onclick = () => { history.replaceState(null, '', '/'); startGuess(); };
 }
-const agents = agentFactory({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, box, session, fail, burst, envelope, toWav, base64, calm, ui, pickLang,
+const agents = agentFactory({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, box, session, fail, burst, share, envelope, toWav, base64, calm, ui, pickLang,
   lang: () => lang, screen: () => screen, view: (f) => { view = f; }, locale: () => ({ od: 'or' }[ui()] || ui()) + '-IN', play: () => startGuess(), record: () => act(), results: () => map() });
 $$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ guess: startGuess, act, agents: agents.gallery, map: () => map() })[b.dataset.go](); }; });
-const byHash = () => ({ '#about': about, '#agents': agents.gallery })[location.hash];
+const byHash = () => ({ '#about': about, '#agents': agents.gallery })[location.hash] || agents.fromLink(location.hash);
+$('#show').onclick = () => { actor.poke(); navigator.vibrate?.(12); };
+setTimeout(() => enter3d(actor, $('#show'), agents.repaint), 350);
 addEventListener('hashchange', () => (byHash() ? byHash()() : home()));
 $('#langBtn').onclick = pickLang; $('#langShut').onclick = () => $('#langBox').close(); $('#langBox').onclick = (e) => { if (e.target.id === 'langBox') e.target.close(); };
 $('#shut').onclick = () => $('#help').close(); $('#helpBtn').onclick = () => { $('#help').showModal(); $('#shut').focus(); }; $('#help').onclick = (e) => { if (e.target.id === 'help') e.target.close(); };

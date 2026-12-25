@@ -1,10 +1,10 @@
 // The Agent Factory screens: choose an agent, make one, and talk to it. app.js passes in everything they share.
-import { COLOURS, portrait } from '/cast.js';
+import { COLOURS, agentArt } from '/cast.js';
 import { UI } from '/languages.js';
 
-export const AGENTS = ['guide', 'teacher', 'story', 'music', 'health', 'calendar', 'cook', 'practice'];
-const COLOUR = { guide: 'confused', teacher: 'happy', story: 'fear', music: 'still', health: 'angry', calendar: 'sad', cook: 'confused', practice: 'happy', own: 'still' };
-const LOOK = { guide: 'happy', teacher: 'happy', story: 'fear', music: 'happy', health: 'still', calendar: 'still', cook: 'happy', practice: 'angry', own: 'confused' };
+export const AGENTS = ['wish', 'guide', 'teacher', 'story', 'music', 'health', 'calendar', 'cook', 'practice'];
+const COLOUR = { wish: 'fear', guide: 'confused', teacher: 'happy', story: 'angry', music: 'still', health: 'sad', calendar: 'happy', cook: 'confused', practice: 'still', own: 'still' };
+const LOOK = { wish: 'happy', guide: 'happy', teacher: 'happy', story: 'fear', music: 'happy', health: 'still', calendar: 'still', cook: 'happy', practice: 'angry', own: 'confused' };
 const STYLES = { warm: 'agWarm', bright: 'agBright', deep: 'agDeep' };
 const mood = (f) => (f === 'calm' ? 'still' : f);
 
@@ -12,17 +12,23 @@ export function agentFactory(x) {
   const { $, $$, esc, t, two, show, nav, actor, paint, sound, player, box, session, fail } = x, main = $('#main');
   const saved = () => box.get('agents', []).filter((a) => a?.name && a?.job).slice(0, 6);
   const words = (k) => UI[x.ui()][k];
-  const tile = (a) => `<button class="agent" data-agent="${a}" style="--tint:${COLOURS[COLOUR[a]]}">${portrait('bulbul', LOOK[a], a)}<span><b>${t('a_' + a)}</b><small>${t('q_' + a)}</small></span></button>`;
+  const tile = (a) => `<button class="agent" data-agent="${a}" style="--tint:${COLOURS[COLOUR[a]]}">${agentArt(a, LOOK[a])}<span><b>${t('a_' + a)}</b><small>${t('q_' + a)}</small></span></button>`;
 
   function gallery() {
     nav('agents'); x.view(gallery);
     show(`<div class="factory"><h1>${t('agTitle')}</h1><p class="lead">${t('agLead')}</p><div class="agents">
       ${AGENTS.map(tile).join('')}
-      ${saved().map((a, i) => `<button class="agent" data-mine="${i}" style="--tint:${COLOURS.still}">${portrait('bulbul', 'happy', 'own')}<span><b>${esc(a.name)}</b><small>${esc(a.job)}</small></span></button>`).join('')}
+      ${saved().map((a, i) => `<button class="agent" data-mine="${i}" style="--tint:${COLOURS.still}">${agentArt('own', 'happy')}<span><b>${esc(a.name)}</b><small>${esc(a.job)}</small></span></button>`).join('')}
       <button class="agent make" id="make"><b class="plus" aria-hidden="true">+</b><span><b>${t('a_own')}</b></span></button></div><p class="note">${t('agNote')}</p></div>`, false);
     $$('[data-agent]').forEach((b) => { b.onclick = () => talk(b.dataset.agent); });
     $$('[data-mine]').forEach((b) => { b.onclick = () => talk('own', saved()[b.dataset.mine]); });
-    $('#make').onclick = make;
+    $('#make').onclick = make; lean();
+  }
+
+  /** Cards lean towards the pointer on a laptop. */
+  function lean() {
+    if (x.calm() || !matchMedia('(hover: hover)').matches) return;
+    $$('.agent').forEach((c) => { c.onpointermove = (e) => { const b = c.getBoundingClientRect(); c.style.setProperty('--ry', `${((e.clientX - b.x) / b.width - .5) * 16}deg`); c.style.setProperty('--rx', `${(.5 - (e.clientY - b.y) / b.height) * 14}deg`); }; c.onpointerleave = () => { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); }; });
   }
 
   function make() {
@@ -43,7 +49,7 @@ export function agentFactory(x) {
     const title = own ? esc(own.name) : t('a_' + agent);
     show(`<button class="link back" id="back">← ${t('agAll')}</button><h2 class="who">${title}</h2><div id="log" aria-live="polite">${own ? `<p class="note">${esc(own.job)}</p>` : `<button class="ask" id="ask">${t('q_' + agent)}</button>`}</div>
       <form id="say"><input id="msg" maxlength="300" autocomplete="off" placeholder="${t('agType')}" aria-label="${t('agType')}"><button type="button" id="mic" aria-label="${t('agTalk')}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>${t('agTalk')}</span></button><button id="sendMsg">${t('sendWhy')}</button></form>
-      <p class="note small">${t('agNote')}</p>${own ? `<button class="link" id="drop">${t('agRemove')}</button>` : ''}`);
+      <p class="note small">${t('agNote')}</p>${own ? `<button class="quiet" id="pass">${t('agLink')}</button>${saved().some((a) => a.name === own.name && a.job === own.job) ? `<button class="link" id="drop">${t('agRemove')}</button>` : ''}` : ''}`);
     document.body.classList.add('talking');
     const here = screen(), log = $('#log'), past = [], rest = mood(LOOK[agent] === 'angry' ? 'calm' : LOOK[agent]);
     const wear = (f, label = '') => actor.set('bulbul', f, label || `The ${agent} agent`, agent);
@@ -77,8 +83,23 @@ export function agentFactory(x) {
         wait.outerHTML = `<button class="play" aria-label="${t('again')}"><b></b><span class="bars" aria-hidden="true"></span></button>`;
         const start = player($('.play', it), { url: URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })), env: x.envelope(buf) }, () => wear(mood(r.feeling), `The ${agent} agent, sounding ${r.feeling}`));
         if (mine === turn && !busy && !recording()) start();
+        if (actor.stage && window.MediaRecorder) film(it, r, buf);
         if (!asked) { asked = true; rate(it, r.id); }
       } catch (e) { if (here === screen()) wait.textContent = e.message; }
+    }
+    /** Turns a reply into a short, tall video of the 3D bulbul saying it. It is made on the visitor's own phone. */
+    function film(it, r, buf) {
+      const d = document.createElement('div'); d.className = 'film'; d.innerHTML = `<button class="quiet">${t('agVideo')}</button>`; it.append(d);
+      $('button', d).onclick = async () => {
+        sound.stop(); d.innerHTML = `<p role="status">${t('agFilm')}</p><progress max="1" value="0"></progress>`;
+        try {
+          const { makeClip } = await import('/film.js');
+          const file = await makeClip({ wav: buf, env: x.envelope(buf), text: r.say, agent, feeling: mood(r.feeling), title: own ? own.name : words('a_' + agent), colour: COLOURS[r.feeling === 'calm' ? COLOUR[agent] : r.feeling], on: (v) => { const b = $('progress', d); if (b) b.value = v; }, stop: () => here !== screen() });
+          if (here !== screen()) return; const url = URL.createObjectURL(file);
+          d.innerHTML = `<video controls playsinline src="${url}"></video><button class="go">${t('share')}</button><a class="quiet" download="${file.name}" href="${url}">${t('agSave')}</a>`;
+          $('.go', d).onclick = () => (navigator.canShare?.({ files: [file] }) ? x.share('Bulbul vs Bharat', location.origin, file) : $('a', d).click()); d.scrollIntoView({ block: 'nearest' });
+        } catch (e) { if (here === screen()) d.innerHTML = `<p role="status">${esc(e.message)}</p>`; }
+      };
     }
     function rate(it, id) {
       const d = document.createElement('div'); d.className = 'fit';
@@ -121,12 +142,22 @@ export function agentFactory(x) {
     $('#say').onsubmit = (e) => { e.preventDefault(); const text = $('#msg').value.trim(); if (!text || busy) return; $('#msg').value = ''; send({ text }); };
     if ($('#ask')) $('#ask').onclick = () => send({ text: words('q_' + agent) });
     $('#back').onclick = gallery;
-    if (own) $('#drop').onclick = () => { box.set('agents', saved().filter((a) => a.name !== own.name || a.job !== own.job)); gallery(); };
+    if (own) $('#pass').onclick = () => x.share(`${own.name}: ${own.job}`, `${location.origin}/#agent=${pack(own)}`);
+    if ($('#drop')) $('#drop').onclick = () => { box.set('agents', saved().filter((a) => a.name !== own.name || a.job !== own.job)); gallery(); };
   }
   const screen = () => x.screen();
   /** Emergency numbers in a notice can be tapped to call. */
   const linkNumbers = (html) => html.replace(/\b(112|108|14416)/g, '<a href="tel:$1">$1</a>');
-  return { gallery, talk, strip: (n) => AGENTS.slice(0, n).map(tile).join('') };
+  /** Swaps the flat pictures for the 3D ones when they are ready. */
+  const repaint = () => $$('.agent > svg').forEach((s) => { const b = s.parentElement; s.outerHTML = agentArt(b.dataset.agent || 'own', 'happy'); });
+  const pack = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([o.name, o.job, o.style])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  /** Opens an agent that a friend made. Everything about it is in the link, and nothing is stored on the server. */
+  function fromLink(hash) {
+    if (!hash.startsWith('#agent=')) return null;
+    try { const [name, job, style] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(hash.slice(7).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))); if (typeof name === 'string' && name.trim() && typeof job === 'string' && job.trim().length > 4) return () => talk('own', { name: name.slice(0, 30), job: job.slice(0, 160), style: STYLES[style] ? style : 'warm' }); } catch { /* a broken link opens the list */ }
+    return gallery;
+  }
+  return { gallery, talk, repaint, fromLink, strip: (n) => AGENTS.slice(0, n).map(tile).join('') };
 }
 
 /** Plays a small tune on the visitor's own phone, one plucked note at a time. */

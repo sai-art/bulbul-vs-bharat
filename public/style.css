@@ -198,3 +198,16 @@ nav button svg { display: none; } .tools { display: flex; align-items: center; }
 .line, .fit { scroll-margin: 12px 0 90px; } @media (max-width: 899px) { .line, .fit { scroll-margin-bottom: calc(158px + env(safe-area-inset-bottom)); } }
 @media (max-width: 380px) { #mic:not(.on) span { display: none; } #mic { padding-inline: 13px; } }
 @media (max-width: 380px) { .fit .pick { gap: 6px; } .fit .pick button { padding: 4px 2px; font-size: .92rem; } }
+/* 3D cast and movement */
+.stage { position: absolute; inset: 0; width: 100%; height: 100%; } #show { cursor: pointer; }
+.agent > img { width: 100%; height: 132px; object-fit: cover; object-position: 50% 30%; background: var(--tint); transition: transform .3s var(--ease); transform-origin: 50% 100%; } .row .agent > img { height: 112px; }
+.agents { perspective: 900px; } .agent { transition: transform .22s var(--ease); transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-style: preserve-3d; } .agent:active { transform: scale(.96); }
+@media (hover: hover) { .agent:hover > img { transform: scale(1.07); } }
+@media (min-width: 700px) { .factory .agent > img { height: 176px; } } @media (min-width: 900px) { .row .agent > img { height: 100px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .answer { perspective: 800px; } .answer li { animation: turn .7s var(--ease) both; transform-origin: 50% 0; } .answer li + li { animation-delay: .22s; }
+  .score { animation: land .7s var(--ease) both; } .line { animation: rise .35s var(--ease) both; }
+  @keyframes turn { from { transform: rotateX(-95deg); opacity: 0; } 60% { transform: rotateX(14deg); opacity: 1; } to { transform: none; } }
+  @keyframes land { from { transform: perspective(700px) translateZ(-500px) rotateX(40deg); opacity: 0; } } @keyframes rise { from { transform: translateY(14px) scale(.96); opacity: 0; } }
+}
+.film { margin-top: 10px; } .film .quiet { margin: 0; background: #fff; } .film video { display: block; width: 100%; max-width: 270px; margin: 0 auto 10px; border-radius: 16px; background: var(--ink); } .film progress { width: 100%; height: 10px; accent-color: var(--ink); } .film a.quiet { display: grid; place-items: center; margin-top: 8px; text-decoration: none; color: inherit; }

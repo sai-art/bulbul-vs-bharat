@@ -3,7 +3,7 @@
 export const COLOURS = { happy: '#ffcb3d', sad: '#83b8ff', angry: '#ff7a66', fear: '#bda4ff', confused: '#62d9b8', still: '#cfebff' };
 const INK = '#16243b';
 //            brow height, left tilt, right tilt, eye size, pupil, look x, look y, smile, mouth open, mouth width
-const POSE = {
+export const POSE = {
   still:    [0, 0, 0, 1, 1, 0, 0, .15, 0, 1],
   happy:    [-8, -6, 6, .82, 1.1, 0, 0, 1, .38, 1.15],
   sad:      [2, -20, 20, .72, 1, 0, 5, -.95, .03, .8],
@@ -27,7 +27,7 @@ function features(p, kind) {
   }
   return one(-1, tl) + one(1, tr) + mouth;
 }
-const PERSON = `<path d="M-92 460V150Q-88 84 -30 78L30 78Q88 84 92 150V460Z" fill="#f2463a"/><path d="M-22 58h44v26q-22 20-44 0z" fill="#9c6340"/><circle cx="-64" cy="2" r="13" fill="#b97a50"/><circle cx="64" cy="2" r="13" fill="#b97a50"/><path d="M-62-14Q-62-76 0-76T62-14V14Q58 74 0 74T-62 14Z" fill="#b97a50"/><path d="M-66-4Q-78-62-42-80Q-26-104 6-94Q46-100 62-66Q78-40 66-4Q62-34 42-46Q8-34 -22-50Q-54-42-66-4Z" fill="#221b2e"/>`;
+const PERSON = `<path d="M-92 460V150Q-88 84 -30 78L30 78Q88 84 92 150V460Z" fill="#2458c5"/><path d="M-22 58h44v26q-22 20-44 0z" fill="#9c6340"/><circle cx="-64" cy="2" r="13" fill="#b97a50"/><circle cx="64" cy="2" r="13" fill="#b97a50"/><path d="M-62-14Q-62-76 0-76T62-14V14Q58 74 0 74T-62 14Z" fill="#b97a50"/><path d="M-66-4Q-78-62-42-80Q-26-104 6-94Q46-100 62-66Q78-40 66-4Q62-34 42-46Q8-34 -22-50Q-54-42-66-4Z" fill="#221b2e"/>`;
 const BIRD = `<path d="M-84 460V150Q-92 74 0 66T84 150V460Z" fill="#6b4c3b"/><path d="M-50 460V150Q-52 88 0 84T50 150V460Z" fill="#fff4e6"/><path d="M-34-52Q-22-92 14-132Q12-92 36-54Z" fill="#1b1b26"/><path d="M-70 0Q-70-70 0-70T70 0T0 74T-70 0Z" fill="#1b1b26"/><path d="M-68 14Q-60 70 0 74T68 14Q56 26 44 20Q22 14 0 22T-44 20Q-56 26-68 14Z" fill="#fff"/><path d="M-66 6q10 14 24 12q-10-16-24-12zM66 6q-10 14-24 12q10-16 24-12z" fill="#e3242b"/>`;
 
 /** What each agent wears, drawn over the bulbul. */
@@ -41,12 +41,16 @@ export const PROPS = {
   calendar: `<g transform="translate(0 114) rotate(4)"><rect x="-40" y="-30" width="80" height="66" rx="8" fill="${W}" stroke="${INK}" stroke-width="5"/><path d="M-40-22q0-8 8-8h64q8 0 8 8v10h-80z" fill="#ff7a66"/><path d="M-20-38v14M20-38v14" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><g fill="${INK}"><circle cx="-22" cy="2" r="5"/><circle cx="0" cy="2" r="5"/><circle cx="22" cy="2" r="5"/><circle cx="-22" cy="20" r="5"/></g><circle cx="0" cy="20" r="8" fill="#ff7a66"/></g>`,
   cook: `<path d="M-46-56Q-84-66-70-98Q-54-122-32-110Q-18-138 8-128Q30-138 40-110Q70-118 74-90Q76-64 46-56L42-36Q0-52-42-36Z" fill="${W}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><path d="M-20-62v-18M4-66v-18M26-62v-18" stroke="#cfdbe6" stroke-width="5" stroke-linecap="round"/>`,
   practice: `<path d="M-72 0Q-76-80 0-80T72 0" fill="none" stroke="#bda4ff" stroke-width="10"/><rect x="-88" y="-20" width="24" height="42" rx="11" fill="#bda4ff"/><rect x="64" y="-20" width="24" height="42" rx="11" fill="#bda4ff"/><path d="M-76 18Q-74 58-38 58" fill="none" stroke="#bda4ff" stroke-width="8" stroke-linecap="round"/><circle cx="-32" cy="58" r="9" fill="#bda4ff"/>`,
+  wish: `<path d="M-40-58L4-150 46-56Q2-40-40-58Z" fill="#ff7a66"/><circle cx="4" cy="-146" r="12" fill="${Y}"/><circle cx="-8" cy="-78" r="7" fill="${W}"/><circle cx="18" cy="-92" r="7" fill="${Y}"/>`,
   own: `<path d="M0 86l12 25 27 4-20 19 5 27-24-13-24 13 5-27-20-19 27-4z" fill="${Y}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`
 };
 /** A still picture of someone feeling something. */
 export function portrait(kind, feeling, prop) {
   return `<svg viewBox="-130 -140 260 290" aria-hidden="true">${kind === 'bulbul' ? BIRD : PERSON}${features(POSE[feeling], kind)}${PROPS[prop] || ''}</svg>`;
 }
+/** 3D pictures of the agents, added by enter3d() when the phone can draw them. */
+export const pictures = {};
+export const agentArt = (agent, feeling) => (pictures[agent] ? `<img src="${pictures[agent]}" alt="" width="360" height="300">` : portrait('bulbul', feeling, agent));
 /** A round face for buttons and rows. */
 export function face(feeling) {
   return `<svg class="face ${feeling}" viewBox="-70 -70 140 140" aria-hidden="true"><circle r="66" fill="${COLOURS[feeling]}"/><g transform="translate(0 2)">${features(POSE[feeling], 'person')}</g></svg>`;
@@ -55,21 +59,43 @@ export function face(feeling) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** A living character. level() returns the loudness right now, from 0 to 1. */
 export class Actor {
-  constructor(root) {
+  constructor(root, { manual = false } = {}) {
     this.root = root; this.kind = 'hidden'; this.feeling = 'still'; this.p = [...POSE.still]; this.loud = 0; this.level = () => 0; this.blink = 2; this.t = 0;
     this.look = [0, 0]; this.wave = Array(40).fill(0);
     root.innerHTML = `<svg viewBox="-200 -170 400 330" role="img" aria-label=""><g class="rings">${[1, 2, 3].map(() => '<circle r="96" fill="none" stroke="#fff" stroke-width="5" opacity="0"/>').join('')}</g><g class="body"></g><g class="face"></g><g class="prop"></g></svg>`;
     this.svg = root.firstChild; [this.rings, this.body, this.features, this.prop] = this.svg.children;
+    this.set('hidden', 'still'); if (manual) return;
     addEventListener('pointermove', (e) => { const b = root.getBoundingClientRect(); this.look = [Math.max(-1, Math.min(1, (e.clientX - b.x - b.width / 2) / 300)), Math.max(-1, Math.min(1, (e.clientY - b.y - b.height / 2) / 300))]; }, { passive: true });
     let last = performance.now();
-    const frame = (now) => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (root.offsetParent !== null) this.draw(dt); requestAnimationFrame(frame); };
-    requestAnimationFrame(frame); this.set('hidden', 'still');
+    const frame = (now) => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (root.offsetParent !== null) { this.draw(dt); this.watch(dt); } requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
   }
   set(kind, feeling, label = '', prop = '') {
     if (prop !== this.wears) { this.prop.innerHTML = PROPS[prop] || ''; this.wears = prop; this.pop = 0; }
     if (kind !== this.kind || !this.body.innerHTML) { this.body.innerHTML = kind === 'person' ? PERSON : kind === 'bulbul' ? BIRD : `<path fill="${INK}"/>`; this.pop = 0; }
     this.kind = kind; this.feeling = feeling; this.svg.setAttribute('aria-label', label);
   }
+  /** Moves the character onto a 3D stage that fills `panel`. The flat drawing stays underneath as the fallback. */
+  enter(stage, canvas, panel, forced) {
+    this.stage = stage; this.canvas = canvas; this.panel = panel; this.forced = forced; this.seen = []; this.svg.style.visibility = 'hidden'; this.pop = 0;
+    canvas.addEventListener('webglcontextlost', () => this.leave());
+  }
+  leave() { if (!this.stage) return; const s = this.stage; this.stage = null; this.svg.style.visibility = ''; this.canvas?.remove(); try { s.close(); } catch { /* it is already gone */ } }
+  draw3d(p, move) {
+    if (this.panel && !(this.tick = ((this.tick || 0) + 1) % 8 - 1 && this.box)) {
+      const b = this.panel.getBoundingClientRect(), a = this.root.getBoundingClientRect(), k = Math.min(a.width / 400, a.height / 330);
+      this.box = [Math.round(b.width), Math.round(b.height), k * 100, a.x - b.x + a.width / 2, a.y - b.y + a.height / 2 + k * 5]; this.away = b.bottom < 0 || !b.width;
+    }
+    if (this.away) return; this.stage.size(...this.box); this.stage.draw(this, p, move);
+  }
+  /** A slow phone first gets a lighter picture, then the flat one. */
+  watch(dt) {
+    if (!this.stage || this.forced || this.away || document.hidden) return;
+    this.seen.push(dt); if (this.seen.length < 50) return; const mid = this.seen.sort((a, b) => a - b)[25]; this.seen = [];
+    if (mid > .036 && !this.light) { this.light = true; this.stage.lighter(); } else if (mid > .045) this.leave();
+  }
+  /** Someone tapped the character. */
+  poke() { this.pop = .3; if (this.stage) this.stage.spin += Math.PI * 2; }
   draw(dt) {
     const still = calm.matches; this.t += dt;
     const target = POSE[this.feeling], raw = Math.min(1, this.level() || 0);
@@ -90,9 +116,10 @@ export class Actor {
       this.pop = Math.min(1, (this.pop ?? 1) + dt * 2.4);
       const q = this.pop; s *= q < 1 ? 1 + Math.sin(q * Math.PI * 2.5) * .28 * (1 - q) - (1 - q) ** 4 * .7 : 1;
     }
+    this.wave.unshift(still ? l * .5 : l); this.wave.pop();
+    if (this.stage) return this.draw3d(p, { x, y, r, s, dt });
     if (this.kind === 'hidden') {
       // The outline is a loop of the last 40 loudness readings.
-      this.wave.unshift(still ? l * .5 : l); this.wave.pop();
       const N = 40, pts = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2 - Math.PI / 2, k = Math.min(i, N - i), rad = 88 + (still ? 0 : Math.sin(a * 3 + t * 1.6) * 3) + this.wave[k] * (i % 2 ? 62 : 24); return [Math.cos(a) * rad, Math.sin(a) * rad]; });
       const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       this.body.firstChild.setAttribute('d', 'M' + mid(pts[N - 1], pts[0]).map(n).join(' ') + pts.map((q, i) => `Q${n(q[0])} ${n(q[1])} ${mid(q, pts[(i + 1) % N]).map(n).join(' ')}`).join('') + 'Z');
@@ -103,4 +130,15 @@ export class Actor {
     this.body.setAttribute('transform', move); this.features.setAttribute('transform', move); this.prop.setAttribute('transform', move);
     [...this.rings.children].forEach((c, i) => { const k = still ? 0 : (t * .8 + i / 3) % 1; c.setAttribute('r', n(94 + k * 95)); c.setAttribute('opacity', (l * 1.5 * (1 - k)).toFixed(2)); });
   }
+}
+
+/** Loads the 3D cast after the page is ready. Returns false on phones that should keep the flat one. */
+export async function enter3d(actor, panel, onPictures) {
+  const ask = new URLSearchParams(location.search).get('3d'); if (ask === '0' || (ask !== '1' && (calm.matches || navigator.connection?.saveData || (navigator.deviceMemory || 8) < 3))) return false;
+  try {
+    const { Stage, portraits } = await import('/stage3d.js'), canvas = document.createElement('canvas'); canvas.className = 'stage'; canvas.setAttribute('aria-hidden', 'true');
+    const stage = new Stage(canvas); panel.insertBefore(canvas, panel.children[1]); actor.enter(stage, canvas, panel, ask === '1');
+    setTimeout(async () => { try { Object.assign(pictures, await portraits(POSE)); onPictures?.(); } catch { /* the flat pictures stay */ } }, 900);
+    return true;
+  } catch { actor.leave(); return false; }
 }
