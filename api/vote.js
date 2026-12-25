@@ -1,8 +1,20 @@
-import { EMOTIONS, RATINGS } from '../lib/config.js';
-import { counterpart, getClip, vote } from '../lib/game.js';
+// Takes a guess. A second call, with reasons, says what made that voice sound like AI (the free hosting plan allows 12 files here, so both live in one).
+import { EMOTIONS, RATINGS, REASONS } from '../lib/config.js';
+import { counterpart, getClip, vote, why } from '../lib/game.js';
 import { Stop, handler, limit, sessionOf } from '../lib/http.js';
 
+// Ticks are counted in public. A written note goes only to the owner's setup page.
+async function reasonsFor({ body }) {
+  const { id, reasons, note } = body, session = sessionOf(body.session);
+  const picked = Array.isArray(reasons) ? [...new Set(reasons)].filter((r) => REASONS.includes(r)) : [];
+  if (!/^[a-f0-9]{16}$/.test(id || '') || !picked.length) throw new Stop(400, 'Pick at least one reason.');
+  const clip = await getClip(id);
+  if (!clip) throw new Stop(404, 'This clip was deleted.');
+  return why(clip, session, picked, String(note || '').replace(/\s+/g, ' ').trim().slice(0, 200));
+}
+
 export default handler('POST', async (req) => {
+  if (req.body?.reasons !== undefined) { await limit(req, 'why', 300); return reasonsFor(req); }
   const { id, guess, saysHuman } = req.body || {};
   const session = sessionOf(req.body?.session);
   if (!/^[a-f0-9]{16}$/.test(id || '') || !EMOTIONS.includes(guess) || typeof saysHuman !== 'boolean') throw new Stop(400, 'Pick an emotion and a voice first.');
