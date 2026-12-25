@@ -1,5 +1,6 @@
 import { Actor, COLOURS, face, portrait } from '/cast.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '/languages.js';
+import { agentFactory } from '/agents.js';
 import { reportCard } from '/report.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -42,7 +43,7 @@ async function loadReady() { try { ready = (await api('ready')).ready; } catch {
 /** Everything outside the main area follows the language too. */
 function frame() {
   document.documentElement.lang = ui() === 'od' ? 'or' : ui();
-  for (const [k, s] of Object.entries({ guess: 'navPlay', act: 'navRecord', map: 'navResults' })) $(`nav [data-go=${k}] span`).innerHTML = t(s);
+  for (const [k, s] of Object.entries({ guess: 'navPlay', act: 'navRecord', agents: 'navAgents', map: 'navResults' })) $(`nav [data-go=${k}] span`).innerHTML = t(s);
   $('#helpBtn').setAttribute('aria-label', UI[ui()].how);
   $('#ht').innerHTML = t('how'); $('#steps').innerHTML = ['s1', 's2', 's3', 's4'].map((k) => `<li>${two(k)}</li>`).join(''); $('#who').innerHTML = two('name'); $('#shut').innerHTML = t('ok');
   $('#langBtn').innerHTML = `${GLOBE}<b>${LANGUAGES[lang].name}</b>`; $('#langBtn').setAttribute('aria-label', `Language: ${LANGUAGES[lang].english}. Change language`);
@@ -61,7 +62,7 @@ const setLang = (l) => { lang = l; box.set('lang', l); frame(); };
 function paint(feeling) { flood.classList.remove('on'); if (!feeling) return; flood.style.setProperty('--feel', COLOURS[feeling]); void flood.offsetWidth; flood.classList.add('on'); }
 function show(html, staged = true) {
   screen++; clearInterval(stopHome); sound.stop(); actor.level = () => 0; bubble.hidden = true;
-  document.body.classList.toggle('staged', staged); document.body.classList.toggle('home', html.startsWith('<div class="rowwrap"')); $('#show').hidden = !staged; main.innerHTML = html; scrollTo(0, 0);
+  document.body.classList.remove('talking'); document.body.classList.toggle('staged', staged); document.body.classList.toggle('home', html.startsWith('<div class="rowwrap"')); $('#show').hidden = !staged; main.innerHTML = html; scrollTo(0, 0);
 }
 const nav = (name) => $$('nav button').forEach((b) => (b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 function fail(e, again) {
@@ -117,9 +118,10 @@ async function home() {
     <section id="try" hidden><h3>${t('tryIt')}</h3><div class="faces" role="group" aria-label="${t('tryIt')}">${FEELINGS.map((e) => `<button data-e="${e}" aria-pressed="false">${face(e)}${feel2(e)}</button>`).join('')}</div><p class="note" id="tryNote">${t('tryNote')}</p></section>
     <button class="go stay" id="g">${t('play')}</button><p class="note under">${t('free')}</p>
     <button class="quiet" id="a">${t('recordToo')}</button>
+    <section class="meet"><h2>${t('agNew')}</h2><div class="agents row">${agents.strip(8)}</div><button class="quiet" id="ag">${t('agAll')}</button></section>
     <section class="why"><h2>${t('why')}</h2><p>${t('whyText')}</p><p>${t('name')}</p></section>`);
   $('#pick').onclick = pickLang;
-  $('#g').onclick = startGuess; $('#a').onclick = act;
+  $('#g').onclick = startGuess; $('#a').onclick = act; $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
   let i = 0; const step = () => { const e = FEELINGS[i % 5]; actor.set(i % 2 ? 'person' : 'bulbul', e, `${i % 2 ? 'A person' : 'A bulbul bird'} looking ${NAMES[e].toLowerCase()}`); paint(e); i++; };
   step(); if (!calm()) stopHome = setInterval(step, 2300);
   const here = screen, l = lang; let s;
@@ -309,17 +311,21 @@ async function map(which = 'all') {
 }
 async function about(english) {
   nav(''); view = () => about(); const mine = box.get('mine', []); let own = {};
-  if (!english && ui() !== 'en') { const here = screen; try { own = await api('words?lang=' + ui()); } catch { /* English is always there */ } if (here !== screen) return; }
+  if (!english && ui() !== 'en') { const here = screen; try { own = await api('ready?words=' + ui()); } catch { /* English is always there */ } if (here !== screen) return; }
   const p = (k) => `<p>${esc(own[k] || ABOUT[k])}</p>`;
   show(`<h1>How it works</h1>${own.a1 ? '<p class="note">Translated by Sarvam Translate. <button class="link" id="en">Read in English</button></p>' : ''}${p('a1')}${p('a2')}${p('a3')}
     <h3>Your voice and privacy</h3>${p('a4')}${p('a5')}
     <h3>What each Sarvam tool does</h3><p><b>Sarvam’s latest TTS model</b> is the AI voice, and acts each line in five feelings. <b>Saaras</b> hears what a player recorded. <b>Prism</b> checks that the player said the given line, and rejects lines whose words already give the feeling away. <b>Sarvam Translate</b> writes this page in ten languages and turns every line back into English, so we can check it. <b>Sarvam 105B</b> explains the results, using only the numbers we counted.</p>
+    <p>In the Agent Factory, <b>Saaras</b> hears you if you speak, <b>Prism</b> checks each message for anything that needs care, <b>Sarvam 105B</b> writes the reply and its feeling, and <b>Sarvam’s latest TTS model</b> says it. Your messages are not stored. A reply is kept for half an hour so that it can be voiced and rated.</p>
     ${mine.length ? `<button class="quiet" id="d">${t('del')} (${mine.length})</button>` : ''}<button class="go" id="g">${t('play')}</button>`, false);
   if ($('#en')) $('#en').onclick = () => about(true);
   if (mine.length) $('#d').onclick = () => erase(mine.map((x) => x.id), about); $('#g').onclick = () => { history.replaceState(null, '', '/'); startGuess(); };
 }
-$$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ guess: startGuess, act, map: () => map() })[b.dataset.go](); }; });
-addEventListener('hashchange', () => (location.hash === '#about' ? about() : home()));
+const agents = agentFactory({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, box, session, fail, burst, envelope, toWav, base64, calm, ui, pickLang,
+  lang: () => lang, screen: () => screen, view: (f) => { view = f; }, locale: () => ({ od: 'or' }[ui()] || ui()) + '-IN', play: () => startGuess(), record: () => act(), results: () => map() });
+$$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ guess: startGuess, act, agents: agents.gallery, map: () => map() })[b.dataset.go](); }; });
+const byHash = () => ({ '#about': about, '#agents': agents.gallery })[location.hash];
+addEventListener('hashchange', () => (byHash() ? byHash()() : home()));
 $('#langBtn').onclick = pickLang; $('#langShut').onclick = () => $('#langBox').close(); $('#langBox').onclick = (e) => { if (e.target.id === 'langBox') e.target.close(); };
 $('#shut').onclick = () => $('#help').close(); $('#helpBtn').onclick = () => { $('#help').showModal(); $('#shut').focus(); }; $('#help').onclick = (e) => { if (e.target.id === 'help') e.target.close(); };
-loadReady().then(() => { frame(); if (screen === 0) (location.hash === '#about' ? about : challenge ? startGuess : home)(); });
+loadReady().then(() => { frame(); if (screen === 0) (byHash() || (challenge ? startGuess : home))(); });

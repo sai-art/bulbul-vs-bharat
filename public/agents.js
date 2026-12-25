@@ -1,0 +1,153 @@
+// The Agent Factory screens: choose an agent, make one, and talk to it. app.js passes in everything they share.
+import { COLOURS, portrait } from '/cast.js';
+import { UI } from '/languages.js';
+
+export const AGENTS = ['guide', 'teacher', 'story', 'music', 'health', 'calendar', 'cook', 'practice'];
+const COLOUR = { guide: 'confused', teacher: 'happy', story: 'fear', music: 'still', health: 'angry', calendar: 'sad', cook: 'confused', practice: 'happy', own: 'still' };
+const LOOK = { guide: 'happy', teacher: 'happy', story: 'fear', music: 'happy', health: 'still', calendar: 'still', cook: 'happy', practice: 'angry', own: 'confused' };
+const STYLES = { warm: 'agWarm', bright: 'agBright', deep: 'agDeep' };
+const mood = (f) => (f === 'calm' ? 'still' : f);
+
+export function agentFactory(x) {
+  const { $, $$, esc, t, two, show, nav, actor, paint, sound, player, box, session, fail } = x, main = $('#main');
+  const saved = () => box.get('agents', []).filter((a) => a?.name && a?.job).slice(0, 6);
+  const words = (k) => UI[x.ui()][k];
+  const tile = (a) => `<button class="agent" data-agent="${a}" style="--tint:${COLOURS[COLOUR[a]]}">${portrait('bulbul', LOOK[a], a)}<span><b>${t('a_' + a)}</b><small>${t('q_' + a)}</small></span></button>`;
+
+  function gallery() {
+    nav('agents'); x.view(gallery);
+    show(`<div class="factory"><h1>${t('agTitle')}</h1><p class="lead">${t('agLead')}</p><div class="agents">
+      ${AGENTS.map(tile).join('')}
+      ${saved().map((a, i) => `<button class="agent" data-mine="${i}" style="--tint:${COLOURS.still}">${portrait('bulbul', 'happy', 'own')}<span><b>${esc(a.name)}</b><small>${esc(a.job)}</small></span></button>`).join('')}
+      <button class="agent make" id="make"><b class="plus" aria-hidden="true">+</b><span><b>${t('a_own')}</b></span></button></div><p class="note">${t('agNote')}</p></div>`, false);
+    $$('[data-agent]').forEach((b) => { b.onclick = () => talk(b.dataset.agent); });
+    $$('[data-mine]').forEach((b) => { b.onclick = () => talk('own', saved()[b.dataset.mine]); });
+    $('#make').onclick = make;
+  }
+
+  function make() {
+    nav('agents'); x.view(make);
+    show(`<button class="link back" id="back">← ${t('agAll')}</button><h1>${t('a_own')}</h1><form id="form"><label for="an">${t('agName')}</label><input class="field" id="an" maxlength="30" required autocomplete="off">
+      <label for="aj">${t('agJob')}</label><textarea class="field" id="aj" maxlength="160" minlength="5" rows="3" required></textarea>
+      ${['en', 'hi'].includes(x.ui()) ? `<p class="lab" id="sl">${t('agStyle')}</p><div class="pick three" role="group" aria-labelledby="sl">${Object.entries(STYLES).map(([k, w], i) => `<button type="button" data-style="${k}" aria-pressed="${!i}">${t(w)}</button>`).join('')}</div>` : ''}
+      <button class="go">${t('agMake')}</button></form><p class="note">${t('agNote')}</p>`);
+    actor.set('bulbul', 'confused', 'A bulbul bird wearing a star', 'own'); paint(null);
+    let style = 'warm';
+    $('#back').onclick = gallery;
+    $$('[data-style]').forEach((b) => { b.onclick = () => { style = b.dataset.style; $$('[data-style]').forEach((o) => o.setAttribute('aria-pressed', o === b)); }; });
+    $('#form').onsubmit = (e) => { e.preventDefault(); const own = { name: $('#an').value.trim(), job: $('#aj').value.trim(), style }; if (!own.name || own.job.length < 5) return; box.set('agents', [own, ...saved()].slice(0, 6)); talk('own', own); };
+  }
+
+  function talk(agent, own) {
+    nav('agents'); x.view(() => talk(agent, own));
+    const title = own ? esc(own.name) : t('a_' + agent);
+    show(`<button class="link back" id="back">← ${t('agAll')}</button><h2 class="who">${title}</h2><div id="log" aria-live="polite">${own ? `<p class="note">${esc(own.job)}</p>` : `<button class="ask" id="ask">${t('q_' + agent)}</button>`}</div>
+      <form id="say"><input id="msg" maxlength="300" autocomplete="off" placeholder="${t('agType')}" aria-label="${t('agType')}"><button type="button" id="mic" aria-label="${t('agTalk')}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>${t('agTalk')}</span></button><button id="sendMsg">${t('sendWhy')}</button></form>
+      <p class="note small">${t('agNote')}</p>${own ? `<button class="link" id="drop">${t('agRemove')}</button>` : ''}`);
+    document.body.classList.add('talking');
+    const here = screen(), log = $('#log'), past = [], rest = mood(LOOK[agent] === 'angry' ? 'calm' : LOOK[agent]);
+    const wear = (f, label = '') => actor.set('bulbul', f, label || `The ${agent} agent`, agent);
+    wear(rest); paint(COLOUR[agent] === 'still' ? null : COLOUR[agent]);
+    let busy = false, asked = false, turn = 0;
+    const add = (cls, html) => { const d = document.createElement('div'); d.className = 'line ' + cls; d.innerHTML = html; log.append(d); d.scrollIntoView({ block: 'nearest', behavior: x.calm() ? 'auto' : 'smooth' }); return d; };
+    const lock = (on) => { busy = on; $('#msg').disabled = $('#mic').disabled = $('#sendMsg').disabled = on; };
+
+    async function send(what) {
+      if (busy) return; const mine = ++turn; lock(true); sound.stop(); $('.msg')?.remove(); $('#ask')?.remove();
+      const me = add('me', what.text ? esc(what.text) : '…'), it = add('it', `<p class="wait">${t('agThink')}</p>`); wear('confused');
+      try {
+        const now = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+        const r = await x.api('agent', { do: 'talk', session, agent, own, lang: x.lang(), past, now, ...what });
+        if (here !== screen()) return;
+        me.textContent = r.heard;
+        if (r.notice) { it.className = 'line it care'; it.innerHTML = `<p>${linkNumbers(two('n_' + r.notice))}</p>`; wear('still'); lock(false); return; }
+        past.push({ me: true, text: r.heard }, { me: false, text: r.say }); if (past.length > 6) past.splice(0, 2);
+        it.innerHTML = `<p>${esc(r.say)}</p><p class="wait">${t('agVoice')}</p>`; wear(mood(r.feeling)); if (r.feeling !== 'calm') paint(r.feeling);
+        if (r.action) extra(it, r.action);
+        lock(false); voice(it, r, mine);
+      } catch (e) { if (here !== screen()) return; it.remove(); if (what.text) $('#msg').value = what.text; me.remove(); wear(rest); lock(false); fail(e); }
+    }
+    /** The words come first. The expressive voice can take a while, so it follows when it is ready. */
+    async function voice(it, r, mine) {
+      const wait = $('.wait', it);
+      try {
+        const v = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'voice', session, id: r.id }) });
+        if (!v.ok) throw new Error((await v.json().catch(() => ({}))).error || 'The voice could not be made. The words are still here.');
+        const buf = await v.arrayBuffer(); if (here !== screen()) return;
+        wait.outerHTML = `<button class="play" aria-label="${t('again')}"><b></b><span class="bars" aria-hidden="true"></span></button>`;
+        const start = player($('.play', it), { url: URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })), env: x.envelope(buf) }, () => wear(mood(r.feeling), `The ${agent} agent, sounding ${r.feeling}`));
+        if (mine === turn && !busy && !recording()) start();
+        if (!asked) { asked = true; rate(it, r.id); }
+      } catch (e) { if (here === screen()) wait.textContent = e.message; }
+    }
+    function rate(it, id) {
+      const d = document.createElement('div'); d.className = 'fit';
+      d.innerHTML = `<b>${two('agFit')}</b><div class="pick three" role="group">${['yes', 'partly', 'no'].map((k) => `<button data-fit="${k}">${t(k)}</button>`).join('')}</div>`; it.append(d);
+      $$('[data-fit]', d).forEach((b) => { b.onclick = async () => { $$('button', d).forEach((o) => { o.disabled = true; }); try { await x.api('agent', { do: 'rate', session, id, fit: b.dataset.fit }); d.innerHTML = `<p role="status">${t('thanks')}</p>`; } catch (e) { d.innerHTML = `<p role="status">${esc(e.message)}</p>`; } }; });
+      d.scrollIntoView({ block: 'nearest', behavior: x.calm() ? 'auto' : 'smooth' });
+    }
+    function extra(it, a) {
+      const d = document.createElement('div'); d.className = 'extra'; it.insertBefore(d, $('.wait', it));
+      if (a.kind === 'quiz') {
+        d.innerHTML = `<b>${esc(a.question)}</b>${a.options.map((o, i) => `<button data-o="${i}">${esc(o)}</button>`).join('')}`;
+        $$('[data-o]', d).forEach((b) => { b.onclick = () => { const ok = Number(b.dataset.o) === a.answer; $$('[data-o]', d).forEach((o, i) => { o.disabled = true; if (i === a.answer) { o.classList.add('yes'); o.append(' ✓'); } }); if (!ok) { b.classList.add('no'); b.append(' ✗'); } wear(ok ? 'happy' : 'sad'); if (ok) x.burst(COLOURS.happy); }; });
+      } else if (a.kind === 'list') d.innerHTML = `<b>${esc(a.title)}</b>${a.items.map((i) => `<label class="tick"><input type="checkbox"><span>${esc(i)}</span></label>`).join('')}`;
+      else if (a.kind === 'tune') {
+        d.innerHTML = `<div class="notes" aria-hidden="true">${a.notes.map((n, i) => `<i style="--h:${a.steps[i]}">${n.replace('+', '’')}</i>`).join('')}</div><button class="quiet">♪ ${t('agTune')}</button>`;
+        $('.quiet', d).onclick = () => { sound.stop(); wear('happy'); tune(a.steps, $$('.notes i', d), actor, () => here === screen()); };
+      } else if (a.kind === 'event') {
+        const at = new Date(`${a.date}T${a.time}`);
+        d.innerHTML = `<b>${esc(a.title)}</b><p>${esc(at.toLocaleString(x.locale(), { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }))}</p><button class="quiet">${t('agCal')}</button>`;
+        $('.quiet', d).onclick = () => saveEvent(a, at);
+      } else if (a.kind === 'go') {
+        const [label, act] = { play: ['play', x.play], record: ['recordToo', x.record], results: ['navResults', x.results], language: ['lang', x.pickLang] }[a.place];
+        d.innerHTML = `<button class="quiet">${t(label)}</button>`; $('button', d).onclick = act;
+      }
+    }
+
+    // The microphone: tap to speak, tap again to stop.
+    let rec = null; const recording = () => rec?.state === 'recording', mic = $('#mic');
+    mic.onclick = async () => {
+      if (recording()) return rec.stop();
+      if (busy) return; sound.stop(); $('.msg')?.remove(); let stream, timer;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return fail(new Error('The microphone is blocked. Allow it for this site, or type instead.')); }
+      const free = () => stream.getTracks().forEach((k) => k.stop()); if (here !== screen()) return free();
+      const parts = [], label = (k, on) => { mic.classList.toggle('on', on); $('span', mic).innerHTML = t(k); mic.setAttribute('aria-label', words(k)); };
+      rec = new MediaRecorder(stream); rec.ondataavailable = (e) => parts.push(e.data);
+      const watch = setInterval(() => { if (here !== screen() && recording()) rec.stop(); }, 300);
+      rec.onstop = async () => { clearTimeout(timer); clearInterval(watch); free(); if (here !== screen()) return; label('agTalk', false); try { send({ audio: await x.base64(await x.toWav(new Blob(parts, { type: rec.mimeType }))) }); } catch { fail(new Error('This recording could not be read. Try again, or type instead.')); } };
+      rec.start(); label('agStop', true); timer = setTimeout(() => recording() && rec.stop(), 12000);
+    };
+    $('#say').onsubmit = (e) => { e.preventDefault(); const text = $('#msg').value.trim(); if (!text || busy) return; $('#msg').value = ''; send({ text }); };
+    if ($('#ask')) $('#ask').onclick = () => send({ text: words('q_' + agent) });
+    $('#back').onclick = gallery;
+    if (own) $('#drop').onclick = () => { box.set('agents', saved().filter((a) => a.name !== own.name || a.job !== own.job)); gallery(); };
+  }
+  const screen = () => x.screen();
+  /** Emergency numbers in a notice can be tapped to call. */
+  const linkNumbers = (html) => html.replace(/\b(112|108|14416)/g, '<a href="tel:$1">$1</a>');
+  return { gallery, talk, strip: (n) => AGENTS.slice(0, n).map(tile).join('') };
+}
+
+/** Plays a small tune on the visitor's own phone, one plucked note at a time. */
+function tune(steps, marks, actor, still) {
+  const C = window.AudioContext || window.webkitAudioContext, c = new C(), gap = 0.36; let loud = 0;
+  steps.forEach((s, i) => {
+    const at = c.currentTime + 0.05 + i * gap, f = 261.63 * 2 ** (s / 12), g = c.createGain(); g.connect(c.destination);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.32, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.85);
+    for (const [k, v] of [[1, 1], [2, 0.35], [3, 0.12]]) { const o = c.createOscillator(), w = c.createGain(); o.frequency.value = f * k; w.gain.value = v; o.connect(w); w.connect(g); o.start(at); o.stop(at + 0.9); }
+    setTimeout(() => { marks.forEach((m, j) => m.classList.toggle('now', j === i)); loud = 1; }, 50 + i * gap * 1000);
+  });
+  actor.level = () => (loud *= 0.94);
+  setTimeout(() => { c.close(); marks.forEach((m) => m.classList.remove('now')); if (still()) actor.level = () => 0; }, steps.length * gap * 1000 + 900);
+}
+
+/** A standard calendar file, made on the visitor's own phone. Nothing is sent anywhere. */
+export function calendarFile(e, now = new Date()) {
+  const p = (n) => String(n).padStart(2, '0'), start = new Date(`${e.date}T${e.time}:00Z`), end = new Date(start.getTime() + e.minutes * 6e4);
+  const f = (d) => `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}T${p(d.getUTCHours())}${p(d.getUTCMinutes())}00`;
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bulbul vs Bharat//Agent Factory//EN', 'BEGIN:VEVENT', `UID:${now.getTime()}@bulbul-vs-bharat`, `DTSTAMP:${f(now)}Z`, `DTSTART:${f(start)}`, `DTEND:${f(end)}`, `SUMMARY:${e.title.replace(/([\\,;])/g, '\\$1')}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+function saveEvent(e) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([calendarFile(e)], { type: 'text/calendar' })); a.download = 'event.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+}

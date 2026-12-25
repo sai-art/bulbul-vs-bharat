@@ -1,5 +1,5 @@
 // The Bharat Voice Report Card. It shows counts from the game as they are, and a percentage only once there are enough of them.
-import { FEELINGS, LANGUAGES } from '/languages.js';
+import { FEELINGS, LANGUAGES, UI } from '/languages.js';
 
 const NAMES = { happy: 'Happy', sad: 'Sad', angry: 'Angry', fear: 'Scared', confused: 'Confused' };
 const VOICE = { bulbul: 'AI', human: 'Person' };
@@ -33,11 +33,14 @@ export function reportCard(s, which) {
   const m = s.card.matched, same = m.bulbul.n + m.human.n;
   const matched = which === 'all' || which === 'bn' ? `<h3>Same words, actor and AI (Bengali)</h3><p>Professional actors and the AI say the same three sentences in four feelings. This is the fairest comparison here. Everything else mixes different lines and speakers.</p>${same ? table(['Voice', 'Guesses', 'Correct', 'Accuracy'], [['AI voice', m.bulbul.n, m.bulbul.right, share(m.bulbul)], ['Professional actors', m.human.n, m.human.right, share(m.human)]]) : '<p class="note">No guesses on these sentences yet.</p>'}<p class="note">Actors: <a href="https://doi.org/10.5281/zenodo.4526477">SUBESCO</a> by Sultana, Rahman, Selim and Iqbal, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. We trimmed the clips and matched their loudness. The speakers are from Bangladesh.</p>` : '';
 
+  const jobs = Object.keys(s.card.fit.en).map((a) => { const c = [0, 1, 2].map((i) => sum((l) => s.card.fit[l][a][i])); return [a === 'own' ? 'Agents people made' : UI.en['a_' + a], c[0] + c[1] + c[2], ...c]; }).filter((r) => r[1]).sort((a, b) => b[1] - a[1]);
+  const fit = jobs.length ? `<p>After hearing an agent, visitors say if the voice suits that job.</p>${table(['Agent', 'Answers', 'Yes', 'Partly', 'No'], jobs)}` : '<p class="note">No answers yet. Talk to an agent to give the first one.</p>';
   return `<section class="card"><h2>Bharat Voice Report Card</h2><p>These are real answers from this game. A percentage appears after ${s.minGuesses} guesses, with the range it is likely to be in.</p>
     <h3>Which feelings come through</h3>${feelings}
     <h3>Real person or AI?</h3>${who}
     <h3>How the voices sound</h3>${ratings}
     <h3>What gives the AI away</h3>${reasons}
+    <h3>Which jobs suit the AI voice</h3>${fit}
     <h3>Were sure players right?</h3>${confidence}
     ${matched}</section>`;
 }
