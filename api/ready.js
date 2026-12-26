@@ -1,6 +1,7 @@
 // Which languages can be played right now, so nobody is sent to an empty one.
 // With ?baseline=1 it also fetches the open human clips, a few per call. Anyone may ask: the list is fixed, it costs nothing, and it does nothing once full.
 import { growBaseline } from '../lib/baseline.js';
+import { growCheckup } from '../lib/checkup.js';
 import { growGuide, guideLangs } from '../lib/guide.js';
 import { EMOTIONS, LANGS } from '../lib/config.js';
 import { Stop, handler, limit } from '../lib/http.js';
@@ -10,6 +11,8 @@ export default handler('GET', async (req, res) => {
   if (req.query?.baseline) { await limit(req, 'baseline', 60); return growBaseline(); }
   // With ?guide=1 it moves the spoken guide one step on. The words are fixed and it is made only once.
   if (req.query?.guide) { await limit(req, 'guide', 60); return growGuide(); }
+  // With ?checkup=1 it tests a few more AI clips. The list is fixed and each clip is tested once. Results are in /api/stats.
+  if (req.query?.checkup) { await limit(req, 'checkup', 120); return growCheckup(); }
   // With ?words=te it returns the "How it works" text, written in that language by Sarvam Translate during setup.
   if (req.query?.words) {
     if (!Object.hasOwn(LANGS, req.query.words)) throw new Stop(400, 'Choose a language.');

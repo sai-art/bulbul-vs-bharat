@@ -3,7 +3,8 @@ import { perDay } from '../lib/agents.js';
 import { EMOTIONS, LANGS, LINES, MIN_REPORT, NARRATION, NARRATOR, TAKES, lineById, voiceFor } from '../lib/config.js';
 import { factsFrom, getClip, onlyKnownNumbers, removeClip, saveClip, stats, weakest } from '../lib/game.js';
 import { Stop, handler, limit, requireAdmin } from '../lib/http.js';
-import { narrate, perform, translate, wordsGiveAway, writeReport } from '../lib/sarvam.js';
+import { checkLine } from '../lib/checkup.js';
+import { narrate, perform, translate, writeReport } from '../lib/sarvam.js';
 import { isSaved, many, one } from '../lib/store.js';
 import { prepare } from '../lib/wav.js';
 
@@ -51,10 +52,7 @@ export default handler('POST', async (req) => {
       return done;
     }
     if (action === 'check' && line) {
-      const [give, english] = await Promise.all([wordsGiveAway(line), line.lang === 'en' ? line.text : translate(line.text, LANGS[line.lang].code, 'en-IN')]);
-      const check = { ...give, english };
-      await one('SET', `check:${line.id}`, JSON.stringify(check));
-      return check;
+      return checkLine(line);
     }
     if (action === 'voice' && line && (line.emotions || EMOTIONS).includes(emotion) && TAKES[take]) {
       const made = prepare(await perform(line, emotion, take));
