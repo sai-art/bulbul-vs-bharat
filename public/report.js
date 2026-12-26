@@ -45,6 +45,9 @@ export function reportCard(s, which) {
     ${matched}</section>`;
 }
 
+/** Live calls: how many callers found the hidden mood. Kept apart from the listening results, because the words help too. */
+export const callCard = (c, least) => (c?.n ? `<section class="card"><h2>Live calls</h2><p>Callers found the bulbul's hidden mood ${c.right} ${c.right === 1 ? 'time' : 'times'} in ${c.n} ${c.n === 1 ? 'call' : 'calls'}. A lucky guess is right 1 time in 5.${c.n < least ? ' That is too few calls to draw a conclusion.' : ''} In a call the words help as well as the voice, so these guesses are not mixed with the listening results.</p></section>` : '');
+
 /** Which direction visitors picked in the Feeling Coach, before they knew which was which. */
 export function coachCard(c, least) {
   const rows = FEELINGS.map((e) => [e, c?.[e]?.plain || 0, c?.[e]?.asked || 0, c?.[e]?.bold || 0]).map((r) => [...r, r[1] + r[2] + r[3]]).filter((r) => r[4]), n = rows.reduce((a, r) => a + r[4], 0);
