@@ -88,13 +88,13 @@ export function agentFactory(x) {
     /** The Agent Team: one plan, then each agent does its part in turn. The next one thinks while this one speaks. */
     async function together(task) {
       if (busy) return; const mine = ++turn, gone = () => here !== screen(); lock(true); sound.stop(); $('.msg')?.remove(); $('#ask')?.remove(); add('me', esc(task));
-      const it = add('it', `<p class="wait">${t('tmW')}</p>`); agent = 'guide'; wear('confused'); let p;
+      const it = add('it', `<p class="wait">${t('tmW')}</p>`); agent = 'guide'; wear('confused'); let p; const now = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
       const stop = (e) => { if (gone()) return; lock(false); agent = 'guide'; wear(rest); if (e) fail(e); };
-      try { p = await x.api('agent', { do: 'team', session, text: task, lang: x.lang() }); } catch (e) { if (!gone()) { it.remove(); $('#msg').value = task; } return stop(e); }
+      try { p = await x.api('agent', { do: 'team', session, text: task, now, lang: x.lang() }); } catch (e) { if (!gone()) { it.remove(); $('#msg').value = task; } return stop(e); }
       if (gone()) return; if (p.notice) { it.className = 'line it care'; it.innerHTML = `<p>${linkNumbers(two('n_' + p.notice))}</p>`; return stop(); }
       it.className = 'line it crew'; it.innerHTML = `<b>${esc(p.title)}</b><ul>${p.team.map((m, i) => `<li data-m="${i}">${agentArt(m.agent, 'happy')}<small>${t('a_' + m.agent)}</small></li>`).join('')}</ul>`;
-      const before = [], said = [], now = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-      const ask = (m) => m && x.api('agent', { do: 'talk', session, agent: m.agent, lang: x.lang(), past: before.slice(-6), now, text: m.part }).catch((e) => ({ failed: e }));
+      const before = [], said = [];
+      const ask = (m) => m && x.api('agent', { do: 'talk', session, agent: m.agent, lang: x.lang(), past: before.slice(-6), now, team: true, text: m.part }).catch((e) => ({ failed: e }));
       let next = ask(p.team[0]);
       for (const [i, m] of p.team.entries()) {
         $$('[data-m]', it).forEach((l) => l.classList.toggle('now', Number(l.dataset.m) === i)); agent = m.agent; wear('confused');
