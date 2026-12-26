@@ -1,7 +1,9 @@
-// The Agent Factory. "page" reads a photo of a page, "talk" writes a reply, "voice" says it, and "rate" counts whether the voice suits the job.
+// The Agent Factory and the Feeling Coach. "coach" says a line three ways, "choose" counts the blind pick, "page" reads a photo of a page, "talk" writes a reply, "voice" says it, and "rate" counts whether the voice suits the job.
 // What visitors say is not stored. A reply is kept for half an hour so that it can be voiced and rated.
 import { randomBytes } from 'node:crypto';
 import { AGENTS, CHECKED, FIT, STYLES, agentVoice, cut, goodLang, pageText, perDay, readReply } from '../lib/agents.js';
+import { coach, choose } from '../lib/coach.js';
+import { EMOTIONS } from '../lib/config.js';
 import { Stop, dailyCap, handler, limit, sessionOf } from '../lib/http.js';
 import { converse, dictate, guard, hear, readPage, secondCheck, speakReply } from '../lib/sarvam.js';
 import { many, one } from '../lib/store.js';
@@ -66,6 +68,20 @@ async function page(req) {
   return { text };
 }
 
+/** The Feeling Coach: one line, three directions, heard without labels. */
+async function threeWays(req) {
+  const { lang, feeling } = req.body, text = cut(req.body.text, 120);
+  if (!goodLang(lang) || !EMOTIONS.includes(feeling)) throw new Stop(400, 'Choose a feeling and a language.');
+  if (text.length < 3 || !/\p{L}/u.test(text)) throw new Stop(400, 'Type a short line first.');
+  await limit(req, 'coach', 15);
+  if (await one('GET', 'agents:off')) throw new Stop(503, 'The coach is resting for now. The listening game is still open.');
+  await dailyCap('coach', 150, 'The coach has used up today’s free voices. Come back tomorrow. The listening game is still open.');
+  const notice = await guard(text, 'Says one line aloud with a feeling, like an actor. Lines from everyday life, films and adverts are ok.', '');
+  if (notice === 'selfharm') return { notice };
+  if (notice === 'unsafe') throw new Stop(422, 'We cannot say this line. Try another one.');
+  return coach({ text, lang, feeling });
+}
+
 async function saved(id) {
   const said = /^[a-f0-9]{16}$/.test(id || '') && (await one('GET', `said:${id}`));
   if (!said) throw new Stop(404, 'This reply is too old. Ask again.');
@@ -76,6 +92,13 @@ export default handler('POST', async (req, res) => {
   const { do: what, id, fit } = req.body || {}, session = sessionOf(req.body?.session);
   if (what === 'talk') return talk(req);
   if (what === 'page') return page(req);
+  if (what === 'coach') return threeWays(req);
+  if (what === 'choose') {
+    await limit(req, 'choose', 120);
+    const out = await choose(id, session, req.body.index);
+    if (!out) throw new Stop(404, 'These voices are too old. Make them again.');
+    return out;
+  }
   if (what === 'voice') {
     await limit(req, 'agentvoice', 60);
     const said = await saved(id);
