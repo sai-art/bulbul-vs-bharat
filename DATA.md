@@ -59,6 +59,10 @@
 
 Sentences, in the paper's English: 7, "Questions cannot be asked now"; 8, "The dog is waiting outside the door"; 9, "She is getting married the day after".
 
+## Clips used only for measuring
+
+The voice check-up also measures sentence 7, take 1, from ten SUBESCO actors (women 1 to 5 and men 1 to 5) in four feelings: 40 clips. We keep their pitch, how far the pitch moves, and length. The audio is not stored or played.
+
 ## Recordings from players
 
 Recorded in the game by people who confirmed they are 18 or older and agreed. They are not offered as a dataset, and players can delete them.

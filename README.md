@@ -31,7 +31,8 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 5. **Record.** Get a line and a feeling, record it, and send a friend a challenge link.
 6. **Bharat Voice Report Card.** Guesses, correct answers, ratings, reasons and confidence, for each language and feeling. Counts always show. A percentage appears after 10 guesses, with its likely range.
 7. **Rematch.** Where people win, Bulbul tries the feeling again in two other ways. Players decide which way works.
-8. **Report and open data.** Sarvam 105B explains the results, and anyone can download every guess.
+8. **Voice check-up.** Tests every AI clip without players: are the words still right, and how far do pitch and speed move between feelings, next to trained actors.
+9. **Report and open data.** Sarvam 105B explains the results, and anyone can download every guess.
 
 ## Agent Factory
 
@@ -71,7 +72,7 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 | Product | Its job here | Code | Without it |
 | --- | --- | --- | --- |
 | Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents | `perform`, `speakReply` | No AI player |
-| Saaras v4 | Hears what a player recorded, and checks that each dubbed guide is in the right language | `hear` | Anyone could publish any audio |
+| Saaras v4 | Hears what a player recorded, writes down every AI clip for the voice check-up, and checks that each dubbed guide is in the right language | `hear` | Anyone could publish any audio |
 | Dictate | Turns speech to an agent into clean text | `dictate` | Agents would answer half-finished sentences |
 | Document AI | Reads a photo of a page, so an agent can answer from it | `readPage` | Visitors would have to type the page |
 | Token Factory (`gemma4`) | A second, separate model checks facts and quizzes before they are shown | `secondCheck` | One model would mark its own work |
@@ -119,9 +120,22 @@ The whole game, not only the voice, changes with the language. A language opens 
 - No percentage appears below 10 guesses. No winner is named while the 95% ranges overlap.
 - A report that contains a number we did not count is thrown away.
 
-## Where the test stands
+## What we found so far
 
-We started collecting guesses on 25 December 2026. There is no finding yet: a feeling shows a result only after 10 guesses. The [open data](https://bulbul-vs-bharat.vercel.app/api/data) always has the current count.
+Read on 26 December 2026. The [Results page](https://bulbul-vs-bharat.vercel.app) and the [open data](https://bulbul-vs-bharat.vercel.app/api/data) always have the current numbers.
+
+| Question | Result | How we know |
+| --- | --- | --- |
+| Do the words survive the acting? | Yes. 230 of 232 AI clips kept their sentence, and no feeling did worse than 98% | Saaras wrote down each clip, Prism compared it with the line |
+| Do listeners hear the right feeling? | Often not. 17 of 57 guesses were right. A lucky guess is 1 in 5 | Players, mostly in English. Early numbers |
+| Does the voice change enough between feelings? | It depends on the language. From 4.1 semitones (Hindi + English) and 4.4 (Telugu) up to 17.5 (Tamil) | Pitch measured by our own code |
+| How does that compare with people? | In Bengali the AI moves its pitch by 12.4 semitones between four feelings. Ten trained actors average 7.8 | SUBESCO actors, each compared with themselves |
+
+**What it suggests for Sarvam:** the words are not the problem, the feeling is. The Telugu and mixed Hindi voices may need bolder acting, and the Tamil and Bengali voices may be overdoing it. This is a lead to test with listeners, not a conclusion.
+
+**What it does not show:** one voice was tested for each language, so a result may describe that voice. More movement is not always better. Actors said one sentence and the AI said three.
+
+To check the pitch code, we measured 20 clips again with a second method (YIN). The Tamil, Bengali and English ranges for that line came out at 17.5, 12.5 and 3.7 semitones. The code is [`lib/checkup.js`](lib/checkup.js), and it runs on known tones in the tests.
 
 ## A matched human baseline
 
