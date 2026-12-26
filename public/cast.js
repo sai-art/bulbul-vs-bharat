@@ -90,7 +90,8 @@ export class Actor {
   }
   /** A slow phone first gets a lighter picture, then the flat one. */
   watch(dt) {
-    if (!this.stage || this.forced || this.away || document.hidden) return;
+    // Making a video slows any phone down, so the speed is not judged then.
+    if (!this.stage || this.forced || this.away || this.filming || document.hidden) { this.seen = []; return; }
     this.seen.push(dt); if (this.seen.length < 20) return; const mid = this.seen.sort((a, b) => a - b)[10]; this.seen = [];
     if (mid > .036 && !this.light) { this.light = true; this.stage.lighter(); } else if (mid > .045) this.leave();
   }

@@ -95,12 +95,12 @@ export function agentFactory(x) {
       $('button', d).onclick = async () => {
         sound.stop(); d.innerHTML = `<p role="status">${t('agFilm')}</p><progress max="1" value="0"></progress>`;
         try {
-          const { makeClip } = await import('/film.js');
+          const { makeClip } = await import('/film.js'); actor.filming = true;
           const file = await makeClip({ wav: buf, env: x.envelope(buf), text: r.say, agent, feeling: mood(r.feeling), title: own ? own.name : words('a_' + agent), colour: COLOURS[r.feeling === 'calm' ? COLOUR[agent] : r.feeling], on: (v) => { const b = $('progress', d); if (b) b.value = v; }, stop: () => here !== screen() });
           if (here !== screen()) return; const url = URL.createObjectURL(file);
           d.innerHTML = `<video controls playsinline src="${url}"></video><button class="go">${t('share')}</button><a class="quiet" download="${file.name}" href="${url}">${t('agSave')}</a>`;
           $('.go', d).onclick = () => (navigator.canShare?.({ files: [file] }) ? x.share('Bulbul vs Bharat', location.origin, file) : $('a', d).click()); d.scrollIntoView({ block: 'nearest' });
-        } catch (e) { if (here === screen()) d.innerHTML = `<p role="status">${esc(e.message)}</p>`; }
+        } catch (e) { if (here === screen()) d.innerHTML = `<p role="status">${esc(e.message)}</p>`; } finally { actor.filming = false; }
       };
     }
     function rate(it, id) {
