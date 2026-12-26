@@ -353,3 +353,18 @@ test('the Feeling Coach refuses bad lines before any voice is made', async () =>
   mock.guard = { unsafe: 0.9 }; assert.equal((await ask())[0], 422); mock.guard = { selfharm: 0.9 }; assert.equal((await ask())[1].notice, 'selfharm'); mock.guard = { ok: 1 };
   assert.equal(calls.slice(at).filter((c) => c.path === '/text-to-speech').length, 0);
 });
+test('a live call hides the mood in the ticket, keeps the key on the server and counts one guess', async () => {
+  const s = sid(), ask = (o) => send('/api/agent', { do: 'call', session: s, lang: 'te', adult: true, ...o });
+  assert.equal((await ask({ adult: false }))[0], 400); assert.equal((await ask({ agent: 'health' }))[0], 400);
+  const [status, r] = await ask(); assert.equal(status, 200); assert.match(r.url, /^wss:/); assert.equal(r.language, 'Telugu'); assert.ok(!JSON.stringify(r).includes('test-calls')); assert.equal(calls.at(-1).headers['X-API-Key'], 'test-calls');
+  assert.ok(EMOTIONS.includes(r.vars.mood)); assert.equal((await ask({ agent: 'teacher' }))[1].vars.mood, 'none');
+  const guess = (o) => send('/api/agent', { do: 'mood', session: s, id: r.id, guess: r.vars.mood, ...o }), [ok, out] = await guess(); assert.equal(ok, 200); assert.equal(out.right, true); assert.deepEqual(out.all, { n: 1, right: 1 });
+  await guess(); assert.equal((await send('/api/stats'))[1].calls.n, 1); assert.equal((await guess({ guess: 'bored' }))[0], 404); assert.equal((await guess({ id: 'x' }))[0], 404);
+});
+test('the Agent Team gets two to four different agents, and only ones that exist', async () => {
+  const old = mock.reply, ask = (o) => send('/api/agent', { do: 'team', session: sid(), lang: 'en', text: 'Plan my party for 8 people.', ...o });
+  mock.reply = { title: 'Party', team: [{ agent: 'cook', part: 'Make a menu for 8 people.' }, { agent: 'cook', part: 'Make another menu.' }, { agent: 'hacker', part: 'Do something else.' }, { agent: 'music', part: 'Write a happy tune.' }] };
+  const [status, r] = await ask(); assert.equal(status, 200); assert.deepEqual(r.team.map((m) => m.agent), ['cook', 'music']);
+  mock.reply = { title: 'Party', team: [{ agent: 'cook', part: 'Make a menu for 8 people.' }] }; assert.equal((await ask())[0], 502); mock.reply = old;
+  assert.equal((await ask({ text: '1234567' }))[0], 400); mock.guard = { unsafe: 0.9 }; assert.equal((await ask())[1].notice, 'unsafe'); mock.guard = { ok: 1 };
+});

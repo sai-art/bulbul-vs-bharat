@@ -4,11 +4,12 @@ export const tone = (seconds = 1.2, hz = 220, level = 0.4) => writeWav(Float32Ar
 export const calls = [];
 export const mock = { transcript: null, noul: 0.95, report: 'Listeners felt anger more often than luck would explain.', guard: { ok: 1 }, check: ['{"ok":true,"problem":""}'], page: '<table><tr><td>Rice</td><td>2 cups</td></tr></table>', jobs: 0, reply: { say: 'Plants make food from sunlight.', feeling: 'happy' }, probabilities: { unclear: 0.7, happy: 0.1, sad: 0.05, angry: 0.05, fear: 0.05, confused: 0.05 } };
 export function installMock() {
-  Object.assign(process.env, { SARVAM_API_KEY: 'test', TTS_MODEL: 'test-model', ADMIN_CODE: 'test-admin-code' });
+  Object.assign(process.env, { SARVAM_API_KEY: 'test', VOICE_AGENTS_KEY: 'test-calls', TTS_MODEL: 'test-model', ADMIN_CODE: 'test-admin-code' });
   const real = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     if (String(url) === 'https://store.test/up') { calls.push({ path: 'upload', headers: init.headers }); return new Response('', { status: 201 }); }
     if (String(url).startsWith('https://store.test/')) return new Response(tone(2), { status: 200, headers: { 'content-type': 'audio/mpeg' } });
+    if (String(url).startsWith('https://apps.sarvam.ai/api/app-runtime/')) { calls.push({ path: 'call', headers: init.headers }); return new Response(JSON.stringify({ url: `${process.env.MOCK_PHONE || 'wss://calls.test'}/live?token=1`, reference_id: 'ref1' }), { status: 200 }); }
     if (!String(url).startsWith('https://api.sarvam.ai')) return real(url, init);
     const path = new URL(url).pathname, body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
     calls.push({ path, body, headers: init.headers });
@@ -25,6 +26,7 @@ export function installMock() {
     if (path === '/dubbing/jobs/d1/live-status') return ok({ data: { status: 'completed', progress: 100 } });
     if (path === '/dubbing/jobs/d1/export-status') return ok({ data: { exports: ['te', 'hi', 'or'].map((l) => ({ target_language: l + '-IN', export_type: 'audio', status: 'completed', is_stale: false, download_url: 'https://store.test/' + l })) } });
     if (path === '/v2/chat/completions') return ok({ choices: [{ message: { content: mock.report } }] });
+    if (path === '/v1/chat/completions' && body.messages[0].content.startsWith('You lead') && !mock.reply.team) return ok({ choices: [{ message: { content: JSON.stringify({ title: 'New Year party', team: [{ agent: 'cook', part: 'Suggest a menu for 8 people.' }, { agent: 'calendar', part: 'Make an event for 31 December at 8 pm.' }, { agent: 'music', part: 'Write a happy tune.' }] }) } }] });
     if (path === '/v1/chat/completions') return ok({ choices: [{ message: { content: typeof mock.reply === 'string' ? mock.reply : JSON.stringify(mock.reply) } }] });
     if (path === '/speech-to-text') return ok({ transcript: mock.transcript ?? 'mock words' });
     if (body.questions.kind) return ok({ answers: { kind: { probabilities: mock.guard } } });
