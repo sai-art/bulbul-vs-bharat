@@ -2,6 +2,7 @@
 import { EMOTIONS, RATINGS, REASONS } from '../lib/config.js';
 import { counterpart, getClip, vote, why } from '../lib/game.js';
 import { Stop, handler, limit, sessionOf } from '../lib/http.js';
+import { teach } from '../lib/teach.js';
 
 // Ticks are counted in public. A written note goes only to the owner's setup page.
 async function reasonsFor({ body }) {
@@ -17,6 +18,13 @@ export default handler('POST', async (req) => {
   if (req.body?.reasons !== undefined) { await limit(req, 'why', 300); return reasonsFor(req); }
   const { id, guess, saysHuman } = req.body || {};
   const session = sessionOf(req.body?.session);
+  // In Teach the Bulbul the answer is one of three tries, or -1 for none of them.
+  if (req.body.teach !== undefined) {
+    await limit(req, 'teach', 400);
+    const out = await teach(id, session, req.body.teach);
+    if (!out) throw new Stop(404, 'This lesson is too old. Start again.');
+    return out;
+  }
   if (!/^[a-f0-9]{16}$/.test(id || '') || !EMOTIONS.includes(guess) || typeof saysHuman !== 'boolean') throw new Stop(400, 'Pick an emotion and a voice first.');
   // Both extras are optional, and anything unexpected is ignored rather than refused.
   const { sure, rate } = req.body, more = { sure: typeof sure === 'boolean' ? sure : undefined, rate: Array.isArray(rate) && RATINGS.includes(rate[0]) && ['yes', 'partly', 'no'].includes(rate[1]) ? rate : undefined };

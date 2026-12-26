@@ -2,12 +2,19 @@ import { LANGS, lineById } from '../lib/config.js';
 import { getClip, nextClip } from '../lib/game.js';
 import { Stop, handler, limit, sessionOf } from '../lib/http.js';
 import { many } from '../lib/store.js';
+import { lesson } from '../lib/teach.js';
 
 export default handler('GET', async (req) => {
   const { lang, clip: asked } = req.query;
   const session = sessionOf(req.query.session);
   if (!Object.hasOwn(LANGS, lang)) throw new Stop(400, 'Choose a language.');
   await limit(req, 'round', 400);
+  // With ?teach=1 it gives the next lesson of Teach the Bulbul: one feeling and three tries, without names.
+  if (req.query.teach) {
+    const next = await lesson(lang, session);
+    if (!next) throw new Stop(404, 'The bulbul is still practising in this language. Choose another one.');
+    return next;
+  }
   let clip = null;
   if (/^[a-f0-9]{16}$/.test(asked || '')) {
     const [voted] = await many([['SMEMBERS', `voted:${asked}`]]);

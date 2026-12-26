@@ -8,10 +8,14 @@ import { CALLABLE, callsPerDay, guessMood, ticket } from '../lib/live.js';
 import { Stop, dailyCap, handler, limit, sessionOf } from '../lib/http.js';
 import { converse, dictate, guard, hear, readPage, secondCheck, speakReply } from '../lib/sarvam.js';
 import { many, one } from '../lib/store.js';
+import { learned, settings } from '../lib/teach.js';
 import { split } from '../lib/team.js';
 import { prepare } from '../lib/wav.js';
 
 const FULL = 'The agents have used up today’s free talks. Come back tomorrow. The listening game is still open.';
+
+/** Agents speak each feeling the way people taught in Teach the Bulbul, once there is a winner. If that cannot be read, they ask for the feeling as before. */
+const how = ({ lang, feeling }) => learned(lang, feeling).then((kind) => kind && settings(lang, feeling, kind)).catch((e) => { console.error(e.message); return null; });
 
 /** The visitor's own date and time, or India's if the phone did not send it. */
 const nowOf = (req) => (/^20\d\d-\d\d-\d\dT\d\d:\d\d$/.test(req.body.now || '') && !Number.isNaN(Date.parse(req.body.now + 'Z')) ? req.body.now : new Date(Date.now() + 198e5).toISOString().slice(0, 16));
@@ -140,7 +144,7 @@ export default handler('POST', async (req, res) => {
     const said = await saved(id);
     const [n] = await many([['INCR', `voiced:${id}`], ['EXPIRE', `voiced:${id}`, 1800]]);
     if (n > 2) throw new Stop(429, 'This reply already has a voice.');
-    const { wav } = prepare(await speakReply(said));
+    const { wav } = prepare(await speakReply(said, await how(said)));
     res.setHeader('Content-Type', 'audio/wav');
     res.status(200).send(wav);
     return undefined;

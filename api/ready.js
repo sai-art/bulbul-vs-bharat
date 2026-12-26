@@ -7,6 +7,7 @@ import { canCall } from '../lib/live.js';
 import { EMOTIONS, LANGS } from '../lib/config.js';
 import { Stop, handler, limit } from '../lib/http.js';
 import { many, one } from '../lib/store.js';
+import { growLessons } from '../lib/teach.js';
 
 export default handler('GET', async (req, res) => {
   if (req.query?.baseline) { await limit(req, 'baseline', 60); return growBaseline(); }
@@ -14,6 +15,8 @@ export default handler('GET', async (req, res) => {
   if (req.query?.guide) { await limit(req, 'guide', 60); return growGuide(); }
   // With ?checkup=1 it tests a few more AI clips. The list is fixed and each clip is tested once. Results are in /api/stats.
   if (req.query?.checkup) { await limit(req, 'checkup', 120); return growCheckup(); }
+  // With ?teach=1 it makes a few more voices for Teach the Bulbul. The list is fixed and each is made once.
+  if (req.query?.teach) { await limit(req, 'lessons', 120); return growLessons(); }
   // With ?words=te it returns the "How it works" text, written in that language by Sarvam Translate during setup.
   if (req.query?.words) {
     if (!Object.hasOwn(LANGS, req.query.words)) throw new Stop(400, 'Choose a language.');
