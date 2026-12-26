@@ -15,8 +15,9 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 1. Open https://bulbul-vs-bharat.vercel.app. It opens in your phone's language if the game has it, otherwise in English. **Change language** is at the top.
 2. Tap the five faces. The AI says the same words in five feelings.
 3. Tap **Play**. Hear a voice, pick the feeling, then say: real person or AI?
-4. Tap **Record** to act a line yourself and send a friend the challenge link.
-5. Tap **Agents**, talk to one, and say if its voice suits the job. Give the Cook a photo of a recipe and ask about it.
+4. Open the **[Acting Battle](https://bulbul-vs-bharat.vercel.app/#battle)**: say one line happy, then sad, and see whose voice moves more, yours or the AI's.
+5. Open the **[Feeling Coach](https://bulbul-vs-bharat.vercel.app/#coach)**: type any line, hear it three ways without labels, and pick the best.
+6. Tap **Agents**, talk to one, and say if its voice suits the job. Give the Cook a photo of a recipe and ask about it.
 
 | Guess the feeling | See the answer | Act a line yourself |
 | --- | --- | --- |
@@ -33,6 +34,25 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 7. **Rematch.** Where people win, Bulbul tries the feeling again in two other ways. Players decide which way works.
 8. **Voice check-up.** Tests every AI clip without players: are the words still right, and how far do pitch and speed move between feelings, next to trained actors.
 9. **Report and open data.** Sarvam 105B explains the results, and anyone can download every guess.
+
+## Acting Battle
+
+Say one line happy, then sad. Harmonium keys light up to show how far your voice moved between the two, next to the AI on the same line and ten trained actors. Then send a friend the link: they get the same line and your score to beat.
+
+- **Same ruler for everyone.** [`public/measure.js`](public/measure.js) runs on the phone for players and on the server for the AI and the actors. One key is one semitone.
+- **Private by default.** The two recordings are measured on the phone. They are sent only if the player ticks both consent boxes and puts them in the game. Then they go through the same word check as every recording.
+- **It counts movement, not talent.** The page says so. The score in a link comes from the player's phone, so it is a game between friends and never enters our results.
+- The actors spoke Bengali, so for other languages their number is only a rough guide.
+
+## Feeling Coach
+
+Our check-up found *where* the AI voice acts too little. The Feeling Coach looks for *what to do about it*, and lets listeners decide.
+
+1. A visitor types any line and picks a feeling. **Prism** turns away unsafe lines.
+2. **Sarvam's latest TTS model** says it three ways: only the words, with the feeling asked for, and with the feeling plus a new speed and pitch.
+3. The visitor hears all three without labels, in random order, and picks the one that fits.
+4. Only then do the labels appear, with two checks: did every word survive (**Saaras** and **Prism**), and how far did the pitch move from the plain version.
+5. The pick is counted once, by language and feeling, and shown on the Results page. The typed line is not stored.
 
 ## Agent Factory
 
@@ -71,7 +91,7 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 
 | Product | Its job here | Code | Without it |
 | --- | --- | --- | --- |
-| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents | `perform`, `speakReply` | No AI player |
+| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents, and says a visitor's line three ways in the Feeling Coach | `perform`, `speakReply`, `coachTake` | No AI player |
 | Saaras v4 | Hears what a player recorded, writes down every AI clip for the voice check-up, and checks that each dubbed guide is in the right language | `hear` | Anyone could publish any audio |
 | Dictate | Turns speech to an agent into clean text | `dictate` | Agents would answer half-finished sentences |
 | Document AI | Reads a photo of a page, so an agent can answer from it | `readPage` | Visitors would have to type the page |
