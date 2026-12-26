@@ -1,12 +1,14 @@
-// The Agent Factory and the Feeling Coach. "coach" says a line three ways, "choose" counts the blind pick, "page" reads a photo of a page, "talk" writes a reply, "voice" says it, and "rate" counts whether the voice suits the job.
+// The Agent Factory, live calls and the Feeling Coach. "call" opens a live call, "mood" counts the guess after it, "team" splits a task between agents. "coach" says a line three ways, "choose" counts the blind pick, "page" reads a photo of a page, "talk" writes a reply, "voice" says it, and "rate" counts whether the voice suits the job.
 // What visitors say is not stored. A reply is kept for half an hour so that it can be voiced and rated.
 import { randomBytes } from 'node:crypto';
-import { AGENTS, CHECKED, FIT, STYLES, agentVoice, cut, goodLang, pageText, perDay, readReply } from '../lib/agents.js';
+import { AGENTS, CHECKED, FIT, NAMES, STYLES, agentVoice, cut, goodLang, pageText, perDay, readReply } from '../lib/agents.js';
 import { coach, choose } from '../lib/coach.js';
 import { EMOTIONS } from '../lib/config.js';
+import { CALLABLE, callsPerDay, guessMood, ticket } from '../lib/live.js';
 import { Stop, dailyCap, handler, limit, sessionOf } from '../lib/http.js';
 import { converse, dictate, guard, hear, readPage, secondCheck, speakReply } from '../lib/sarvam.js';
 import { many, one } from '../lib/store.js';
+import { split } from '../lib/team.js';
 import { prepare } from '../lib/wav.js';
 
 const FULL = 'The agents have used up today’s free talks. Come back tomorrow. The listening game is still open.';
@@ -82,6 +84,29 @@ async function threeWays(req) {
   return coach({ text, lang, feeling });
 }
 
+/** A live call. The answer holds a single-use address, so the visitor's phone can talk to Sarvam directly. */
+async function call(req) {
+  const { lang, agent } = req.body;
+  if (!goodLang(lang) || (agent && !CALLABLE.includes(agent))) throw new Stop(400, 'Choose an agent and a language.');
+  if (req.body.adult !== true) throw new Stop(400, 'Calls are for people of 18 or older.');
+  await limit(req, 'call', 4);
+  if (await one('GET', 'agents:off')) throw new Stop(503, 'The phone line is resting for now. The listening game is still open.');
+  await dailyCap('call', callsPerDay(), 'Today’s free calls are used up. Come back tomorrow. The other agents are still here.');
+  try { return await ticket(lang, agent); } catch (e) { if (e.sarvam === 429) throw new Stop(429, 'The line is busy. Try again in a minute.'); throw e; }
+}
+
+/** The Agent Team: who does what for one task. */
+async function team(req) {
+  const { lang } = req.body, task = cut(req.body.text, 200);
+  if (!goodLang(lang)) throw new Stop(400, 'Choose a language.');
+  if (task.length < 5 || !/\p{L}/u.test(task)) throw new Stop(400, 'Type a task first.');
+  await limit(req, 'team', 10);
+  if (await one('GET', 'agents:off')) throw new Stop(503, 'The agents are resting for now. The listening game is still open.');
+  await dailyCap('team', 60, 'The team has finished its free tasks for today. You can still talk to one agent at a time.');
+  const notice = await guard(task, 'A team of helpers for everyday tasks: food, dates, music, greetings, stories and learning.', '');
+  return notice === 'ok' ? split(task, NAMES[lang]) : { notice };
+}
+
 async function saved(id) {
   const said = /^[a-f0-9]{16}$/.test(id || '') && (await one('GET', `said:${id}`));
   if (!said) throw new Stop(404, 'This reply is too old. Ask again.');
@@ -93,6 +118,14 @@ export default handler('POST', async (req, res) => {
   if (what === 'talk') return talk(req);
   if (what === 'page') return page(req);
   if (what === 'coach') return threeWays(req);
+  if (what === 'team') return team(req);
+  if (what === 'call') return call(req);
+  if (what === 'mood') {
+    await limit(req, 'mood', 30);
+    const out = await guessMood(id, session, req.body.guess);
+    if (!out) throw new Stop(404, 'That call is too old. Call again.');
+    return out;
+  }
   if (what === 'choose') {
     await limit(req, 'choose', 120);
     const out = await choose(id, session, req.body.index);
