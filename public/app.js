@@ -1,7 +1,7 @@
 import { enter3d, Actor, COLOURS, face, portrait } from '/cast.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '/languages.js';
 import { agentFactory } from '/agents.js';
-import { reportCard } from '/report.js';
+import { reportCard, voiceCheckup } from '/report.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = $('#main'), actor = new Actor($('#actor')), flood = $('#flood'), bubble = $('#bubble');
@@ -319,7 +319,7 @@ async function map(which = 'all') {
     ${v.bulbul.thoughtHuman === null ? '' : `<p>Listeners took the AI for a real person ${pct(v.bulbul.thoughtHuman)}% of the time.</p>`}
     ${s.rematches.length ? `<h2 style="margin-top:28px">Rematches</h2><p>When people win a feeling, the AI tries it again in other ways. Your guesses decide which way works.</p>${s.rematches.map((r) => { const best = r.takes.every((x) => x.share !== null) ? r.takes.reduce((a, b) => (b.share > a.share ? b : a)) : null; return `<div class="gap">${face(r.emotion)}<h3>${NAMES[r.emotion]}, ${LANGUAGES[r.lang].english}</h3><p class="note" style="margin:0">${r.takes.map((x) => `${x.name}: ${x.share === null ? `needs ${s.minGuesses - x.n}` : pct(x.share) + '%'}`).join('. ')}.${best ? ` Leading: ${best.name}.` : ''}</p></div>`; }).join('')}` : ''}
     ${s.report ? `<div class="report"><h3 style="margin-top:0">What the guesses say</h3>${s.report.text.split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join('')}<p class="note">Written by Sarvam 105B from ${s.report.guesses} guesses.</p></div>` : ''}
-    <button class="go" id="g">${t('play')}</button>${picker(true)}${reportCard(s, which)}<p class="note" style="margin-top:14px">This is a public game, not a controlled study. <a href="/api/data">Download every guess</a> as open data, with no names and no audio.</p>`, false);
+    <button class="go" id="g">${t('play')}</button>${picker(true)}${reportCard(s, which)}${voiceCheckup(s.checkup, which)}<p class="note" style="margin-top:14px">This is a public game, not a controlled study. <a href="/api/data">Download every guess</a> as open data, with no names and no audio.</p>`, false);
   requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-l]', main).forEach((x) => { x.style.left = x.dataset.l + '%'; if (x.dataset.w) x.style.width = x.dataset.w + '%'; })));
   $('#lang').value = which; $('#lang').onchange = (e) => map(e.target.value); $('#g').onclick = startGuess;
 }
@@ -329,8 +329,8 @@ async function about(english) {
   const p = (k) => `<p>${esc(own[k] || ABOUT[k])}</p>`;
   show(`<h1>How it works</h1>${own.a1 ? '<p class="note">Translated by Sarvam Translate. <button class="link" id="en">Read in English</button></p>' : ''}${p('a1')}${p('a2')}${p('a3')}
     <h3>Your voice and privacy</h3>${p('a4')}${p('a5')}
-    <h3>What each Sarvam tool does</h3><p><b>Sarvam’s latest TTS model</b> is the AI voice, and acts each line in five feelings. <b>Saaras</b> hears what a player recorded. <b>Prism</b> checks that the player said the given line, and rejects lines whose words already give the feeling away. <b>Sarvam Translate</b> writes this page in ten languages and turns every line back into English, so we can check it. <b>Sarvam 105B</b> explains the results, using only the numbers we counted.</p>
-    <p>In the Agent Factory, <b>Saaras</b> hears you if you speak, <b>Prism</b> checks each message for anything that needs care, <b>Sarvam 105B</b> writes the reply and its feeling, and <b>Sarvam’s latest TTS model</b> says it. Your messages are not stored. A reply is kept for half an hour so that it can be voiced and rated.</p>
+    <h3>What each Sarvam tool does</h3><p><b>Sarvam’s latest TTS model</b> is the AI voice, and acts each line in five feelings. <b>Saaras</b> hears what a player recorded. <b>Prism</b> checks that the player said the given line, and rejects lines whose words already give the feeling away. <b>Sarvam Translate</b> writes this page in ten languages and turns every line back into English, so we can check it. <b>Sarvam 105B</b> explains the results, using only the numbers we counted. <b>Content Studio</b> dubbed the spoken guide into ten languages.</p>
+    <p>In the Agent Factory, <b>Dictate</b> writes down what you say, <b>Document AI</b> reads a page you photograph, <b>Prism</b> checks each message for anything that needs care, and <b>Sarvam 105B</b> writes the reply and its feeling. For facts and quizzes, a second model from <b>Token Factory</b> checks the answer. Then <b>Sarvam’s latest TTS model</b> says it. Your messages and photos are not stored. A reply is kept for half an hour so that it can be voiced and rated.</p>
     ${mine.length ? `<button class="quiet" id="d">${t('del')} (${mine.length})</button>` : ''}<button class="go" id="g">${t('play')}</button>`, false);
   if ($('#en')) $('#en').onclick = () => about(true);
   if (mine.length) $('#d').onclick = () => erase(mine.map((x) => x.id), about); $('#g').onclick = () => { history.replaceState(null, '', '/'); startGuess(); };

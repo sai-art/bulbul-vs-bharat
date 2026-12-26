@@ -44,3 +44,20 @@ export function reportCard(s, which) {
     <h3>Were sure players right?</h3>${confidence}
     ${matched}</section>`;
 }
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/** The check-up needs no players: Sarvam's own tools and plain measurement test every AI clip. */
+export function voiceCheckup(c, which) {
+  if (!c?.n) return '';
+  const langs = Object.keys(LANGUAGES).filter((l) => (which === 'all' || l === which) && c.langs[l].n), one = which === 'all' ? c : c.langs[which];
+  if (!one?.n) return '';
+  const fix = c.fix.filter((f) => which === 'all' || f.lang === which), item = (f) => `<li><b>${LANGUAGES[f.lang].english}, ${NAMES[f.emotion]}</b><br>Should say: ${esc(f.text)}<br>Heard: ${esc(f.heard) || 'nothing'}<audio controls preload="none" src="/api/audio?id=${f.id}"></audio></li>`;
+  const words = which === 'all' ? table(['Feeling', 'AI clips', 'Same sentence'], FEELINGS.filter((e) => c.feelings[e].n).map((e) => [NAMES[e], c.feelings[e].n, `${c.feelings[e].same} (${pct(c.feelings[e].same / c.feelings[e].n)}%)`])) : '';
+  const moved = langs.filter((l) => c.langs[l].sets && c.langs[l].pitch !== null).sort((a, b) => c.langs[b].pitch - c.langs[a].pitch);
+  const actors = which === 'all' || which === 'bn' ? (c.actors.sets === 10 && c.ai.sets ? `<h3>The AI next to trained actors (Bengali)</h3>${table(['Four feelings, same words', 'Pitch', 'Speed'], [[`${c.actors.sets} actors, each compared with themselves`, c.actors.pitch, `${c.actors.speed}%`], [`AI voice, ${c.ai.sets} sentences`, c.ai.pitch, `${c.ai.speed}%`]])}` : '') : '';
+  return `<section class="card"><h2>Voice check-up</h2><p>This part needs no players. It tests every AI clip in the game.</p>
+    <h3>Are the words still right when it acts?</h3><p><b>${one.same} of ${one.n}</b> AI clips kept their sentence. Saaras wrote down what it heard, and Prism checked it against the line, with the same bar as for players’ recordings.</p>${words}
+    ${moved.length ? `<h3>How far does the voice move between feelings?</h3><p>The same words, from the highest feeling to the lowest. Pitch is in semitones: one semitone is the next key on a harmonium. Speed is how much longer the slowest version is.</p>${table(['AI voice', 'Pitch', 'Speed'], moved.map((l) => [LANGUAGES[l].english, c.langs[l].pitch, `${c.langs[l].speed}%`]))}` : ''}${actors}
+    ${fix.length ? `<h3>Clips to fix (${fix.length})</h3><p>Listen and compare. The mistake can also be Saaras mishearing a good clip.</p><ul class="fixes">${fix.slice(0, 4).map(item).join('')}</ul>${fix.length > 4 ? `<details><summary>Show the other ${fix.length - 4}</summary><ul class="fixes">${fix.slice(4).map(item).join('')}</ul></details>` : ''}` : ''}
+    <p class="note">More movement is not always better. Only listeners can say if a feeling is right, which is what the game is for.</p></section>`;
+}

@@ -216,3 +216,5 @@ nav button svg { display: none; } .tools { display: flex; align-items: center; }
 .line.page { align-self: stretch; max-width: none; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; } .line.page .read { margin-top: 5px; white-space: pre-line; font-size: .95rem; color: var(--quiet); max-height: 6.2em; overflow: hidden; } .line.page .link { margin-top: 4px; }
 .line .seal { margin-top: 6px; font-size: .92rem; font-weight: 700; color: #14704b; }
 .hearit { display: flex; align-items: center; justify-content: center; gap: 10px; } .hearit b { flex: none; width: 0; height: 0; border: solid transparent; border-width: 8px 0 8px 13px; border-left-color: currentColor; } .hearit.on b { width: 13px; height: 14px; border: 0; background: currentColor; }
+/* The voice check-up */
+.fixes { list-style: none; padding: 0; margin: 0; } .fixes li { background: var(--mist); border-radius: 14px; padding: 12px 14px; margin-top: 10px; line-height: 1.45; overflow-wrap: anywhere; } .fixes audio { display: block; width: 100%; height: 40px; margin-top: 8px; }
