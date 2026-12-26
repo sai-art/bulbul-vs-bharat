@@ -364,7 +364,7 @@ test('a live call hides the mood in the ticket, keeps the key on the server and 
 test('the Agent Team gets two to four different agents, and only ones that exist', async () => {
   const old = mock.reply, ask = (o) => send('/api/agent', { do: 'team', session: sid(), lang: 'en', text: 'Plan my party for 8 people.', ...o });
   mock.reply = { title: 'Party', team: [{ agent: 'cook', part: 'Make a menu for 8 people.' }, { agent: 'cook', part: 'Make another menu.' }, { agent: 'hacker', part: 'Do something else.' }, { agent: 'music', part: 'Write a happy tune.' }] };
-  const [status, r] = await ask(); assert.equal(status, 200); assert.deepEqual(r.team.map((m) => m.agent), ['cook', 'music']);
+  const [status, r] = await ask(); assert.equal(status, 200); assert.deepEqual(r.team.map((m) => m.agent), ['cook', 'music']); assert.match(calls.at(-1).body.messages[0].content, /Today is 20\d\d-\d\d-\d\d/);
   mock.reply = { title: 'Party', team: [{ agent: 'cook', part: 'Make a menu for 8 people.' }] }; assert.equal((await ask())[0], 502); mock.reply = old;
   assert.equal((await ask({ text: '1234567' }))[0], 400); mock.guard = { unsafe: 0.9 }; assert.equal((await ask())[1].notice, 'unsafe'); mock.guard = { ok: 1 };
 });
