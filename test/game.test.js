@@ -317,3 +317,10 @@ test('the check-up makes missing voices once, tests each clip once and never rep
   const before = calls.length; await send('/api/ready?checkup=1'); assert.equal(calls.length, before);
   const { checkup } = (await send('/api/stats'))[1]; assert.ok(checkup.n > 240 && checkup.n <= 262); assert.equal(checkup.same, checkup.n); assert.equal(checkup.langs.bn.sets, 4); globalThis.fetch = real;
 });
+test('a call that hangs is tried again, so an agent still answers', async () => {
+  mock.reply = { say: 'Hello again.', feeling: 'happy' }; const real = globalThis.fetch; let hung = 0;
+  globalThis.fetch = async (u, i) => { if (String(u).endsWith('/v2/systemone') && !hung++) throw new DOMException('timed out', 'TimeoutError'); return real(u, i); };
+  const [status, r] = await say({ agent: 'guide' }); assert.equal(status, 200); assert.equal(r.say, 'Hello again.'); assert.equal(hung, 2);
+  let voice = 0; globalThis.fetch = async (u, i) => { if (String(u).endsWith('/text-to-speech')) { voice++; throw new DOMException('timed out', 'TimeoutError'); } return real(u, i); };
+  assert.equal((await send('/api/agent', { do: 'voice', session: sid(), id: r.id }))[0], 502); assert.equal(voice, 1); globalThis.fetch = real;
+});
