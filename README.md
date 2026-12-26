@@ -1,28 +1,46 @@
 # Bulbul vs Bharat
 
-**Guess the feeling. Spot the AI.** A listening game that asks India whether an AI voice feels real.
+**AI says the words. You teach the feeling.** People in India hear an AI voice say one line three ways and pick the one that feels right. Their picks become an open recipe book for how AI should sound happy, sad, angry, scared or confused in 10 Indian languages and English.
 
-AI voices are usually scored by machines: was the word right, was the clip loud enough, how fast was it. None of that says whether a listener felt anything. Bulbul vs Bharat asks people, in ten Indian languages and English, and has real people act the same lines so the AI is compared with human acting.
+AI voices are usually scored by machines: was the word right, was the clip loud enough, how fast was it. None of that says whether a listener felt anything. Bulbul vs Bharat asks people, and then uses their answer: when enough people agree on a recipe, the voice agents on this site start to speak that way.
 
 Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 
 **[Play it](https://bulbul-vs-bharat.vercel.app)** (free, no sign-up) or **[watch the demo](https://youtu.be/reAUWBGVyBI)**
 
-[![The home page: a bulbul bird, five faces to tap, and the words Guess the feeling. Spot the AI.](public/demo/share.png)](https://bulbul-vs-bharat.vercel.app)
+[![The home page: a bulbul bird, five faces to tap, and the words AI says the words. You teach the feeling.](public/demo/share.png)](https://bulbul-vs-bharat.vercel.app)
 
 ## Try it in one minute
 
 1. Open https://bulbul-vs-bharat.vercel.app. It opens in your phone's language if the game has it, otherwise in English. **Change language** is at the top.
 2. Tap the five faces. The AI says the same words in five feelings.
-3. Tap **Play**. Hear a voice, pick the feeling, then say: real person or AI?
-4. Open the **[Acting Battle](https://bulbul-vs-bharat.vercel.app/#battle)**: say one line happy, then sad, and see whose voice moves more, yours or the AI's.
-5. Open the **[Feeling Coach](https://bulbul-vs-bharat.vercel.app/#coach)**: type any line, hear it three ways without labels, and pick the best.
-6. Open the **[Agent Team](https://bulbul-vs-bharat.vercel.app/#team)** and give it a party to plan.
-7. Tap **Agents**, talk to one, and say if its voice suits the job. Give the Cook a photo of a recipe and ask about it.
+3. Tap **Teach the bulbul**. Hear three voices, pick the one that fits the feeling, and see what other people picked. Five feelings, about two minutes.
+4. Tap **Play**. Hear a voice, pick the feeling, then say: real person or AI?
+5. Open the **[Acting Battle](https://bulbul-vs-bharat.vercel.app/#battle)**: say one line happy, then sad, and see whose voice moves more, yours or the AI's.
+6. Open the **[Feeling Coach](https://bulbul-vs-bharat.vercel.app/#coach)**: type any line, hear it three ways without labels, and pick the best.
+7. Open the **[Agent Team](https://bulbul-vs-bharat.vercel.app/#team)** and give it a party to plan.
+8. Tap **Agents**, talk to one, and say if its voice suits the job. Give the Cook a photo of a recipe and ask about it.
 
 | Guess the feeling | See the answer | Act a line yourself |
 | --- | --- | --- |
 | <img src="public/demo/guess.png" width="230" alt="A hidden speaker and five faces to choose from"> | <img src="public/demo/reveal.png" width="230" alt="The answer: the feeling was angry and the speaker was AI"> | <img src="public/demo/act.png" width="230" alt="A line to say with a sad feeling, and a Start recording button"> |
+
+## Teach the Bulbul
+
+Finding out that a voice is weak is only half of the work. This part finds the fix, and people choose it.
+
+1. The bulbul says one line three ways: **only the words**, **the feeling asked for**, and **the feeling with a new speed and pitch**.
+2. The visitor hears all three without names, in random order, and picks the one that fits the feeling, or **None of them**. "None" is a real answer: it shows where no setting works yet.
+3. Only then do the names appear, with what other people picked.
+4. **A recipe is named only when it is earned:** at least 10 picks in that language, ahead of every other answer, and with a likely range above a lucky one in three.
+5. **Then it is used.** The voice agents on this site speak that feeling with the winning recipe.
+
+- [`lib/teach.js`](lib/teach.js) holds the lessons, the blind order and the rule for a winner. Which voice is which stays on the server until the pick. One pick counts for each visitor and feeling.
+- **Saaras** and **Prism** check that every word survived. If words were lost, the page says so.
+- The recipe book is [open data](https://bulbul-vs-bharat.vercel.app/api/data?recipes=1), with the settings of every winner.
+- Links open in a language: `/#teach=te`, `/#teach=hi`.
+
+**Limits.** One line and one AI voice for each language, so a recipe is a lead and not a law. Visitors choose to take part, and a visitor is recognised only by a random number kept in the browser.
 
 ## What it does
 
