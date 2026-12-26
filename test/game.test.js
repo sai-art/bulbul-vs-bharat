@@ -48,7 +48,7 @@ test('every language has every instruction, in its own script', () => {
   for (const [k, v] of Object.entries(LANGUAGES)) assert.ok(UI[v.ui || k], k);
   for (const [k, re] of Object.entries(block)) {
     assert.deepEqual(Object.keys(UI[k]).sort(), Object.keys(UI.en).sort(), k);
-    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|Sarvam/g, '')].every((c) => re.test(c) || /[\s\d,.?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
+    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|Sarvam|WhatsApp/g, '')].every((c) => re.test(c) || /[\s\d,.?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
   }
   assert.equal(Object.keys(ABOUT).length, 5);
 });
@@ -372,4 +372,27 @@ test('the Agent Team gets two to four different agents, and only ones that exist
 test('the page offers live calls only when Sarvam accepts the key', async () => {
   const clear = () => one('DEL', 'calls:ok'), offered = async () => (await send('/api/ready'))[1].calls;
   await clear(); mock.noCalls = true; assert.equal(await offered(), false); await clear(); mock.noCalls = false; assert.equal(await offered(), true); mock.noCalls = true; assert.equal(await offered(), true); mock.noCalls = false;
+});
+test('Teach the Bulbul makes each try once, hides which is which, and counts one pick for each feeling', async () => {
+  mock.transcript = null; for (const emotion of EMOTIONS) for (const lineId of ['hi-tomorrow', 'hi-who']) await admin({ action: 'voice', lineId, emotion });
+  assert.equal((await send(`/api/round?teach=1&lang=hi&session=${sid()}`))[0], 404); // no lesson before its voices exist
+  let r; for (let i = 0; i < 12 && r?.done !== 0; i++) [, r] = await send('/api/ready?teach=1');
+  const at = calls.length; await send('/api/ready?teach=1'); assert.equal(calls.slice(at).filter((c) => c.path === '/text-to-speech').length, 0); // made once
+  const s = sid(), ask = async (who = s) => (await send(`/api/round?teach=1&lang=hi&session=${who}`))[1], pick = (id, teach, who = s) => send('/api/vote', { teach, id, session: who }), seen = new Set();
+  for (let i = 1; i <= 5; i++) {
+    const l = await ask(); assert.equal(l.step, i); assert.equal(l.of, 5); assert.ok(!/plain|asked|bold/.test(JSON.stringify(l))); assert.equal(new Set(l.tries).size, 3); assert.ok(LINES.some((x) => x.text === l.text && x.lang === 'hi' && x.id !== 'hi-who')); seen.add(l.feeling);
+    assert.equal((await fetch(`${base}/api/audio?id=${l.tries[0]}`)).status, 200);
+    const [ok, out] = await pick(l.id, i === 5 ? -1 : 0); assert.equal(ok, 200); assert.equal(out.counted, true); assert.deepEqual(out.tries.map((t) => t.kind).sort(), ['asked', 'bold', 'plain']); assert.equal(out.kind, i === 5 ? 'none' : out.tries[0].kind); assert.equal(out.picks.n, 1);
+    assert.equal((await pick(l.id, 1))[1].counted, false); // the same visitor again
+  }
+  assert.equal(seen.size, 5); assert.equal((await ask()).done, true); assert.equal((await send('/api/stats'))[1].recipes.langs.hi.happy.n, 1);
+  assert.equal((await pick('0'.repeat(16), 1))[0], 404); const l = await ask(sid()); for (const bad of [3, -2, 1.5, '1', null]) assert.equal((await pick(l.id, bad, sid()))[0], 404);
+});
+test('a recipe needs ten picks and a clear winner, and then the agents speak that way', async () => {
+  const best = async () => (await send('/api/stats'))[1].recipes.langs.gu.sad.best, add = (kind, n) => one('HINCRBY', 'teach', `gu|sad|${kind}`, n);
+  await add('bold', 9); assert.equal(await best(), null); await add('asked', 1); assert.equal(await best(), 'bold');
+  const book = (await send('/api/data?recipes=1'))[1].recipes.find((x) => x.lang === 'gu' && x.feeling === 'sad'); assert.equal(book.recipe, 'bold'); assert.equal(book.settings.tag, '<sad>'); assert.ok(book.settings.pace < 1);
+  const old = mock.reply; mock.reply = { say: 'Hello', feeling: 'sad' }; const s = sid(), voice = async (lang) => { const [, a] = await send('/api/agent', { do: 'talk', agent: 'guide', lang, text: 'Hello', session: s }); await fetch(`${base}/api/agent`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'voice', id: a.id, session: s }) }); return calls.filter((c) => c.path === '/text-to-speech').at(-1).body; };
+  assert.equal((await voice('gu')).pace, book.settings.pace); assert.equal((await voice('pa')).pace, undefined); mock.reply = old;
+  await add('none', 30); assert.equal(await best(), 'none'); await add('asked', 29); assert.equal(await best(), null); // too close
 });
