@@ -17,7 +17,8 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 3. Tap **Play**. Hear a voice, pick the feeling, then say: real person or AI?
 4. Open the **[Acting Battle](https://bulbul-vs-bharat.vercel.app/#battle)**: say one line happy, then sad, and see whose voice moves more, yours or the AI's.
 5. Open the **[Feeling Coach](https://bulbul-vs-bharat.vercel.app/#coach)**: type any line, hear it three ways without labels, and pick the best.
-6. Tap **Agents**, talk to one, and say if its voice suits the job. Give the Cook a photo of a recipe and ask about it.
+6. Open the **[Agent Team](https://bulbul-vs-bharat.vercel.app/#team)** and give it a party to plan.
+7. Tap **Agents**, talk to one, and say if its voice suits the job. Give the Cook a photo of a recipe and ask about it.
 
 | Guess the feeling | See the answer | Act a line yourself |
 | --- | --- | --- |
@@ -53,6 +54,24 @@ Our check-up found *where* the AI voice acts too little. The Feeling Coach looks
 3. The visitor hears all three without labels, in random order, and picks the one that fits.
 4. Only then do the labels appear, with two checks: did every word survive (**Saaras** and **Prism**), and how far did the pitch move from the plain version.
 5. The pick is counted once, by language and feeling, and shown on the Results page. The typed line is not stored.
+
+## Agent Team
+
+Give one task, such as "Plan my New Year's Eve party for 8 people at home", and several agents share it.
+
+1. **Prism** checks the task. **Sarvam 105B** then chooses two to four agents that truly help and writes each one's part ([`lib/team.js`](lib/team.js)). Plain code removes repeats and agents that do not exist.
+2. The agents answer in turn, and each one sees what the others said. The cook writes a shopping list, the calendar helper makes a real calendar event, the music teacher writes a tune, and the wish maker speaks the invitation.
+3. Every part goes through the same safety checks as a normal chat, and is spoken in that agent's own voice.
+4. The finished plan can be sent to friends as text.
+
+## Call the bulbul
+
+A live call in the browser, with no phone number, built on **Sarvam Voice Agents**. The bulbul has a hidden mood and never names it. The caller talks with it for up to two minutes, then taps the feeling they heard. This asks a different question from the listening game: can people feel an AI's mood in a real conversation? The words help here as well as the voice, so these guesses are counted separately and never mixed with the listening results. Five of our agents can also be called live.
+
+- **How it connects.** [`lib/live.js`](lib/live.js) asks Sarvam for a single-use address and picks the mood. The browser then talks to Sarvam directly with Sarvam's own open source SDK. The API key never reaches the page.
+- **Limits.** Two minutes a call, 4 calls an hour for each address, 28 calls a day for everyone (`DAILY_LIVE_CALLS`). For people of 18 or older.
+- **Privacy.** We do not store the call. Sarvam's call service may keep a record of it, and the page says so before the call starts.
+- The buttons appear only when `VOICE_AGENTS_KEY` is set.
 
 ## Agent Factory
 
@@ -94,6 +113,7 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 | Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents, and says a visitor's line three ways in the Feeling Coach | `perform`, `speakReply`, `coachTake` | No AI player |
 | Saaras v4 | Hears what a player recorded, writes down every AI clip for the voice check-up, and checks that each dubbed guide is in the right language | `hear` | Anyone could publish any audio |
 | Dictate | Turns speech to an agent into clean text | `dictate` | Agents would answer half-finished sentences |
+| Voice Agents | Runs the live calls: listens, answers and speaks | `ticket` in [`lib/live.js`](lib/live.js), [`public/live.js`](public/live.js) | There would be no live call |
 | Document AI | Reads a photo of a page, so an agent can answer from it | `readPage` | Visitors would have to type the page |
 | Token Factory (`gemma4`) | A second, separate model checks facts and quizzes before they are shown | `secondCheck` | One model would mark its own work |
 | Content Studio dubbing | One host voice explains the game in ten Indian languages. Recorded once, dubbed once, then kept | `startDub`, `dubResults` | New players who cannot read would get no help |
@@ -101,7 +121,7 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 | Sarvam Translate | Writes the "How it works" page in ten languages, and turns each line back into English as a check | `translate` | We could not check lines we do not read |
 | Sarvam 105B | Writes the agents' replies. Explains the results using only numbers we counted | `converse`, `writeReport` | No agents, and results would be charts alone |
 
-Every call goes through one file, [`lib/sarvam.js`](lib/sarvam.js). The TTS model id is a private setting and is not in this repo.
+Every call goes through one file, [`lib/sarvam.js`](lib/sarvam.js), except live calls, which use [`lib/live.js`](lib/live.js). The TTS model id is a private setting and is not in this repo.
 
 ## How it fits together
 
@@ -181,7 +201,8 @@ Players confirm that they are 18 or older and agree before sending a recording. 
 1. Import this repo in Vercel. There is no build step.
 2. Under Settings, Environment Variables, add `SARVAM_API_KEY`, `TTS_MODEL` and `ADMIN_CODE` (at least 10 characters, made up by you).
 3. Under Storage, add Upstash Redis and connect it to the project. Redeploy.
-4. Open `/setup.html`, enter the admin code, test one line, then prepare the languages.
+4. For live calls (optional): build an agent in Sarvam Voice Agents with two input variables, `mood` and `role`. Put its ids in `lib/live.js` and its key in `VOICE_AGENTS_KEY`.
+5. Open `/setup.html`, enter the admin code, test one line, then prepare the languages.
 
 `npm test` needs only Node 20 or newer. It uses a stand-in for Sarvam, so it costs nothing. `MOCK=1 npm run dev` runs the whole site with the same stand-in.
 
