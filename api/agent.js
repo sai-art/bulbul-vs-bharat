@@ -13,6 +13,9 @@ import { prepare } from '../lib/wav.js';
 
 const FULL = 'The agents have used up today’s free talks. Come back tomorrow. The listening game is still open.';
 
+/** The visitor's own date and time, or India's if the phone did not send it. */
+const nowOf = (req) => (/^20\d\d-\d\d-\d\dT\d\d:\d\d$/.test(req.body.now || '') && !Number.isNaN(Date.parse(req.body.now + 'Z')) ? req.body.now : new Date(Date.now() + 198e5).toISOString().slice(0, 16));
+
 async function talk(req) {
   const { agent, lang, own = {}, past = [], audio } = req.body;
   if (!Object.hasOwn(AGENTS, agent || '') || !goodLang(lang)) throw new Stop(400, 'Choose an agent and a language.');
@@ -34,12 +37,12 @@ async function talk(req) {
   if (!message) throw new Stop(400, 'Say or type something first.');
   const page = pageText(req.body.page);
   const before = (Array.isArray(past) ? past : []).slice(-6).map((m) => ({ me: m?.me === true, text: cut(m?.text, 320) })).filter((m) => m.text);
-  const now = /^20\d\d-\d\d-\d\dT\d\d:\d\d$/.test(req.body.now || '') && !Number.isNaN(Date.parse(req.body.now + 'Z')) ? req.body.now : new Date(Date.now() + 198e5).toISOString().slice(0, 16);
+  const now = nowOf(req);
 
   // Prism goes first. A message that needs care gets a fixed, checked notice and never reaches the writer.
   const notice = await guard(message, mine ? `${mine.name}: ${mine.job}` : AGENTS[agent].job, before.at(-1)?.text || '', page);
   if (notice !== 'ok') return { heard: message, notice };
-  const ask = { agent, lang, own: mine, now, past: before, message, page };
+  const ask = { agent, lang, own: mine, now, past: before, message, page, team: req.body.team === true };
   let reply = readReply(agent, await converse(ask), now) || readReply(agent, await converse(ask), now), checked = false;
   if (!reply) throw new Error('Sarvam 105B gave no usable reply');
   if (CHECKED.includes(agent)) {
@@ -104,7 +107,7 @@ async function team(req) {
   if (await one('GET', 'agents:off')) throw new Stop(503, 'The agents are resting for now. The listening game is still open.');
   await dailyCap('team', 60, 'The team has finished its free tasks for today. You can still talk to one agent at a time.');
   const notice = await guard(task, 'A team of helpers for everyday tasks: food, dates, music, greetings, stories and learning.', '');
-  return notice === 'ok' ? split(task, NAMES[lang]) : { notice };
+  return notice === 'ok' ? split(task, NAMES[lang], nowOf(req)) : { notice };
 }
 
 async function saved(id) {
