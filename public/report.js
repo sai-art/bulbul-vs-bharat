@@ -48,6 +48,16 @@ export function reportCard(s, which) {
 /** Live calls: how many callers found the hidden mood. Kept apart from the listening results, because the words help too. */
 export const callCard = (c, least) => (c?.n ? `<section class="card"><h2>Live calls</h2><p>Callers found the bulbul's hidden mood ${c.right} ${c.right === 1 ? 'time' : 'times'} in ${c.n} ${c.n === 1 ? 'call' : 'calls'}. A lucky guess is right 1 time in 5.${c.n < least ? ' That is too few calls to draw a conclusion.' : ''} In a call the words help as well as the voice, so these guesses are not mixed with the listening results.</p></section>` : '');
 
+/** The recipe book: how people taught the AI to say each feeling. Counts always show. A recipe is named only when it is clearly ahead. */
+export function recipeCard(r, which) {
+  if (!r) return '';
+  const WAY = { plain: 'Only the words', asked: 'Ask for the feeling', bold: 'Ask for the feeling, with new speed and pitch', none: 'None of the three works yet' }, kinds = Object.keys(WAY), book = which === 'all' ? r.all : r.langs[which], n = FEELINGS.reduce((a, e) => a + book[e].n, 0);
+  const found = Object.entries(r.langs).flatMap(([l, b]) => FEELINGS.filter((e) => b[e].best && (which === 'all' || l === which)).map((e) => `<li><b>${LANGUAGES[l].english}, ${NAMES[e]}</b><br>${WAY[b[e].best]} (${b[e][b[e].best]} of ${b[e].n} picks)</li>`));
+  return `<section class="card" id="book"><h2>Recipe book</h2><p>People hear the AI say one line three ways, without names, and pick the one that fits the feeling. ${n ? `<b>${n} ${n === 1 ? 'pick' : 'picks'} so far.</b> ` : ''}A recipe is named after ${r.least} picks in one language, if it is clearly ahead of a lucky one in three.</p>
+    ${found.length ? `<h3>Recipes people agreed on</h3><ul class="fixes">${found.join('')}</ul>` : n ? '<p class="note">No recipe is settled yet.</p>' : '<p class="note">No picks here yet. Yours can be the first.</p>'}
+    ${n ? table(['Feeling', 'Only the words', 'Feeling asked for', 'New speed and pitch', 'None'], FEELINGS.filter((e) => book[e].n).map((e) => [NAMES[e], ...kinds.map((k) => book[e][k])])) : ''}<p class="note"><a href="/api/data?recipes=1">Open data: picks and settings</a></p></section>`;
+}
+
 /** Which direction visitors picked in the Feeling Coach, before they knew which was which. */
 export function coachCard(c, least) {
   const rows = FEELINGS.map((e) => [e, c?.[e]?.plain || 0, c?.[e]?.asked || 0, c?.[e]?.bold || 0]).map((r) => [...r, r[1] + r[2] + r[3]]).filter((r) => r[4]), n = rows.reduce((a, r) => a + r[4], 0);
