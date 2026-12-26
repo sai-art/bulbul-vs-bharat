@@ -3,6 +3,7 @@
 import { growBaseline } from '../lib/baseline.js';
 import { growCheckup } from '../lib/checkup.js';
 import { growGuide, guideLangs } from '../lib/guide.js';
+import { canCall } from '../lib/live.js';
 import { EMOTIONS, LANGS } from '../lib/config.js';
 import { Stop, handler, limit } from '../lib/http.js';
 import { many, one } from '../lib/store.js';
@@ -22,5 +23,5 @@ export default handler('GET', async (req, res) => {
   const langs = Object.keys(LANGS), guide = await guideLangs();
   const counts = await many(langs.flatMap((l) => EMOTIONS.map((e) => ['SCARD', `pool:${l}:bulbul:${e}`])));
   res.setHeader('Cache-Control', 'public, s-maxage=20, stale-while-revalidate=60');
-  return { ready: langs.filter((_, i) => counts.slice(i * EMOTIONS.length, (i + 1) * EMOTIONS.length).every((n) => n > 0)), guide };
+  return { ready: langs.filter((_, i) => counts.slice(i * EMOTIONS.length, (i + 1) * EMOTIONS.length).every((n) => n > 0)), guide, calls: canCall() };
 });
