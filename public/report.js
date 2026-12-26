@@ -45,6 +45,13 @@ export function reportCard(s, which) {
     ${matched}</section>`;
 }
 
+/** Which direction visitors picked in the Feeling Coach, before they knew which was which. */
+export function coachCard(c, least) {
+  const rows = FEELINGS.map((e) => [e, c?.[e]?.plain || 0, c?.[e]?.asked || 0, c?.[e]?.bold || 0]).map((r) => [...r, r[1] + r[2] + r[3]]).filter((r) => r[4]), n = rows.reduce((a, r) => a + r[4], 0);
+  if (!n) return '';
+  return `<section class="card"><h2>Feeling Coach</h2><p>Visitors hear three AI voices without names and pick the one that fits the feeling. These are their ${n} ${n === 1 ? 'pick' : 'picks'} so far${n < least ? `, too few to say which direction works` : ''}.</p>${table(['Feeling', 'Only the words', 'Asked for the feeling', 'With new speed and pitch'], rows.map(([e, ...v]) => [NAMES[e], v[0], v[1], v[2]]))}</section>`;
+}
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** The check-up needs no players: Sarvam's own tools and plain measurement test every AI clip. */
 export function voiceCheckup(c, which) {

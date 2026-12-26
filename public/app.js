@@ -1,7 +1,8 @@
 import { enter3d, Actor, COLOURS, face, portrait } from '/cast.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '/languages.js';
-import { agentFactory } from '/agents.js';
-import { reportCard, voiceCheckup } from '/report.js';
+import { agentFactory, linkNumbers } from '/agents.js';
+import { coachCard, reportCard, voiceCheckup } from '/report.js';
+import { studio } from '/studio.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = $('#main'), actor = new Actor($('#actor')), flood = $('#flood'), bubble = $('#bubble');
@@ -131,11 +132,12 @@ async function home() {
     <ol class="steps">${['step1', 'step2', 'step3'].map((k) => `<li>${t(k)}</li>`).join('')}</ol>
     <section id="try" hidden><h3>${t('tryIt')}</h3><div class="faces" role="group" aria-label="${t('tryIt')}">${FEELINGS.map((e) => `<button data-e="${e}" aria-pressed="false">${face(e)}${feel2(e)}</button>`).join('')}</div><p class="note" id="tryNote">${t('tryNote')}</p></section>
     <button class="go stay" id="g">${t('play')}</button><p class="note under">${t('free')}</p>
-    ${spoken.includes(ui()) ? `<button class="quiet hearit" id="how"><b></b>${t('guide')}</button>` : ''}<button class="quiet" id="a">${t('recordToo')}</button>
+    ${spoken.includes(ui()) ? `<button class="quiet hearit" id="how"><b></b>${t('guide')}</button>` : ''}
+    <div class="agents duo">${rooms.tiles()}</div>
     <section class="meet"><h2>${t('agNew')}</h2><div class="agents row">${agents.strip(8)}</div><button class="quiet" id="ag">${t('agAll')}</button></section>
     <section class="why"><h2>${t('why')}</h2><p>${t('whyText')}</p><p>${t('name')}</p></section>`);
   $('#pick').onclick = pickLang; if ($('#how')) $('#how').onclick = hearGuide;
-  $('#g').onclick = startGuess; $('#a').onclick = act; $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
+  $('#g').onclick = startGuess; rooms.open(); $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
   let i = 0; const step = () => { const e = FEELINGS[i % 5]; actor.set(i % 2 ? 'person' : 'bulbul', e, `${i % 2 ? 'A person' : 'A bulbul bird'} looking ${NAMES[e].toLowerCase()}`); paint(e); i++; };
   step(); if (!calm()) stopHome = setInterval(step, 2300);
   const here = screen, l = lang; let s;
@@ -230,11 +232,11 @@ const dotsDone = () => `<div class="dots" role="img" aria-label="${run.length} /
 function finish() {
   const n = run.length, felt = run.filter((x) => x.felt).length, knew = run.filter((x) => x.knew).length, points = felt + knew, good = points >= n, fooled = run.some((x) => !x.human && !x.knew);
   show(`<p class="lead" style="margin:0">${t('score')}</p><p class="score">${points}<span> / ${n * 2}</span></p><ul class="answer slim"><li>${face('happy')}<span><b>${t('feeling')}</b></span><i>${felt} / ${n}</i></li><li>${portrait('bulbul', 'still')}<span><b>${t('speaker')}</b></span><i>${knew} / ${n}</i></li></ul>
-    <button class="go" id="s">${t('share')}</button><button class="quiet" id="m">${t('more')}</button><button class="quiet" id="a">${t('recordToo')}</button>`);
+    <button class="go" id="s">${t('share')}</button><button class="quiet" id="m">${t('more')}</button><button class="quiet" id="a">${t('btT')}</button>`);
   actor.set(fooled ? 'bulbul' : 'person', good ? 'happy' : 'confused'); paint(good ? 'happy' : 'confused'); if (points === n * 2) burst('#ffcb3d');
   let card = null; scoreCard(points, n, fooled).then((f) => { card = f; }).catch(() => { /* the text share still works */ });
   $('#s').onclick = () => share(`Bulbul vs Bharat: ${points} / ${n * 2}. ${UI[ui()].head1} ${UI[ui()].head2}`, location.origin, card);
-  $('#m').onclick = startGuess; $('#a').onclick = act;
+  $('#m').onclick = startGuess; $('#a').onclick = () => rooms.battle();
 }
 /** A Story-sized picture of the score, drawn on the player's own phone. */
 async function scoreCard(points, n, fooled) {
@@ -261,20 +263,9 @@ async function toWav(blob) {
 }
 const base64 = (buf) => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = no; f.readAsDataURL(new Blob([buf])); });
 
-async function act() {
-  nav('act'); view = act; show(`<p>${t('loading')}</p>`); actor.set('person', 'still'); paint(null);
-  const here = screen; let l;
-  try { l = await api('line?lang=' + lang); } catch (e) { if (here === screen) fail(e, act); return; }
-  if (here !== screen) return;
-  const both = (k) => two(k);
-  show(`<h2>${t('sayAs')}</h2><div class="chosen still">${face(l.emotion)}<span><b>${feel(l.emotion)}</b>${ui() === 'en' ? '' : `<small>${NAMES[l.emotion]}</small>`}</span></div><p class="say">${esc(l.text)}</p>${l.roman ? `<p class="note">${esc(l.roman)}</p>` : ''}
-    <button class="go red" id="rec">${t('record')}</button><div id="after" hidden>${playBtn('mine', UI[ui()].again)}
-    <label class="check"><input type="checkbox" id="adult"><span>${both('adult')}</span></label><label class="check"><input type="checkbox" id="consent"><span>${both('consent')}</span></label>
-    <button class="go" id="send" disabled>${t('send')}</button></div><p class="note">${t('then')}</p><button class="quiet" id="other">${t('another')}</button>${picker()}`);
-  actor.set('person', l.emotion, `A person looking ${NAMES[l.emotion].toLowerCase()}`); paint(l.emotion);
-  $('#lang').value = lang; $('#lang').onchange = (e) => { setLang(e.target.value); act(); }; $('#other').onclick = act;
-  const mine = screen, btn = $('#rec'), send = $('#send'); let rec = null, wav = null, timer;
-  const ok = () => { send.disabled = !(wav && $('#adult').checked && $('#consent').checked); }; $('#adult').onchange = $('#consent').onchange = ok;
+/** Makes a button record up to 7.5 seconds. `done` gets the sound as WAV, with a link and its loudness for the player. */
+function recorder(btn, done) {
+  const mine = screen; let rec = null, timer;
   btn.onclick = async () => {
     if (rec?.state === 'recording') return rec.stop();
     $('.msg')?.remove(); sound.stop(); let stream;
@@ -286,21 +277,39 @@ async function act() {
     const parts = []; rec = new MediaRecorder(stream); rec.ondataavailable = (e) => parts.push(e.data);
     rec.onstop = async () => {
       clearTimeout(timer); stream.getTracks().forEach((x) => x.stop()); ctx.close(); if (mine !== screen) return; actor.level = () => 0; btn.innerHTML = t('redo');
-      try { wav = await toWav(new Blob(parts, { type: rec.mimeType })); if (mine !== screen) return; player($('#mine'), { url: URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })), env: envelope(wav) }); $('#after').hidden = false; ok(); }
-      catch { fail(new Error('This recording could not be read. Record it again.')); }
+      let clip; try { const wav = await toWav(new Blob(parts, { type: rec.mimeType })); clip = { wav, url: URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })), env: envelope(wav) }; }
+      catch { if (mine === screen) fail(new Error('This recording could not be read. Record it again.')); return; }
+      if (mine === screen) done(clip);
     };
     rec.start(); btn.innerHTML = t('stop'); timer = setTimeout(() => rec.state === 'recording' && rec.stop(), 7500);
   };
+}
+
+async function act() {
+  nav('act'); view = act; show(`<p>${t('loading')}</p>`); actor.set('person', 'still'); paint(null);
+  const here = screen; let l;
+  try { l = await api('line?lang=' + lang); } catch (e) { if (here === screen) fail(e, act); return; }
+  if (here !== screen) return;
+  const both = (k) => two(k);
+  show(`<h2>${t('sayAs')}</h2><div class="chosen still">${face(l.emotion)}<span><b>${feel(l.emotion)}</b>${ui() === 'en' ? '' : `<small>${NAMES[l.emotion]}</small>`}</span></div><p class="say">${esc(l.text)}</p>${l.roman ? `<p class="note">${esc(l.roman)}</p>` : ''}
+    <button class="go red" id="rec">${t('record')}</button><div id="after" hidden>${playBtn('mine', UI[ui()].again)}
+    <label class="check"><input type="checkbox" id="adult"><span>${both('adult')}</span></label><label class="check"><input type="checkbox" id="consent"><span>${both('consent')}</span></label>
+    <button class="go" id="send" disabled>${t('send')}</button></div><p class="note">${t('then')}</p><button class="quiet" id="other">${t('another')}</button><button class="quiet" id="toBattle">${t('btT')}</button>${picker()}`);
+  actor.set('person', l.emotion, `A person looking ${NAMES[l.emotion].toLowerCase()}`); paint(l.emotion);
+  $('#lang').value = lang; $('#lang').onchange = (e) => { setLang(e.target.value); act(); }; $('#other').onclick = act;
+  const mine = screen, send = $('#send'); let wav = null;
+  const ok = () => { send.disabled = !(wav && $('#adult').checked && $('#consent').checked); }; $('#adult').onchange = $('#consent').onchange = ok;
+  recorder($('#rec'), (clip) => { wav = clip.wav; player($('#mine'), clip); $('#after').hidden = false; ok(); }); $('#toBattle').onclick = () => rooms.battle();
   send.onclick = async () => {
     send.disabled = true; send.innerHTML = t('checking');
     try { const out = await api('perform', { session, lineId: l.id, emotion: l.emotion, audio: await base64(wav), adult: $('#adult').checked, consent: $('#consent').checked }); box.set('mine', [...box.get('mine', []), out]); if (mine === screen) sent(out); }
     catch (e) { if (mine === screen) { fail(e); send.innerHTML = t('send'); ok(); } }
   };
 }
-function sent({ id }) {
+function sent({ id }, all = [id]) {
   show(`<h1>${t('sent')}</h1><button class="go" id="c">${t('share')}</button><button class="quiet" id="m">${t('another')}</button><button class="quiet" id="d">${t('del')}</button>`);
   actor.set('person', 'happy'); paint('happy'); burst('#ffcb3d');
-  $('#c').onclick = () => share(`${UI[ui()].feelQ} ${UI[ui()].whoQ}`, `${location.origin}/?clip=${id}`); $('#m').onclick = act; $('#d').onclick = () => erase([id], act);
+  $('#c').onclick = () => share(`${UI[ui()].feelQ} ${UI[ui()].whoQ}`, `${location.origin}/?clip=${id}`); $('#m').onclick = act; $('#d').onclick = () => erase(all, act);
 }
 async function erase(ids, then) { const mine = box.get('mine', []); try { for (const c of mine.filter((x) => ids.includes(x.id))) await api('delete', c); box.set('mine', mine.filter((x) => !ids.includes(x.id))); then(); } catch (e) { fail(e); } }
 
@@ -319,7 +328,7 @@ async function map(which = 'all') {
     ${v.bulbul.thoughtHuman === null ? '' : `<p>Listeners took the AI for a real person ${pct(v.bulbul.thoughtHuman)}% of the time.</p>`}
     ${s.rematches.length ? `<h2 style="margin-top:28px">Rematches</h2><p>When people win a feeling, the AI tries it again in other ways. Your guesses decide which way works.</p>${s.rematches.map((r) => { const best = r.takes.every((x) => x.share !== null) ? r.takes.reduce((a, b) => (b.share > a.share ? b : a)) : null; return `<div class="gap">${face(r.emotion)}<h3>${NAMES[r.emotion]}, ${LANGUAGES[r.lang].english}</h3><p class="note" style="margin:0">${r.takes.map((x) => `${x.name}: ${x.share === null ? `needs ${s.minGuesses - x.n}` : pct(x.share) + '%'}`).join('. ')}.${best ? ` Leading: ${best.name}.` : ''}</p></div>`; }).join('')}` : ''}
     ${s.report ? `<div class="report"><h3 style="margin-top:0">What the guesses say</h3>${s.report.text.split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join('')}<p class="note">Written by Sarvam 105B from ${s.report.guesses} guesses.</p></div>` : ''}
-    <button class="go" id="g">${t('play')}</button>${picker(true)}${reportCard(s, which)}${voiceCheckup(s.checkup, which)}<p class="note" style="margin-top:14px">This is a public game, not a controlled study. <a href="/api/data">Download every guess</a> as open data, with no names and no audio.</p>`, false);
+    <button class="go" id="g">${t('play')}</button>${picker(true)}${reportCard(s, which)}${coachCard(s.coach, s.minGuesses)}${voiceCheckup(s.checkup, which)}<p class="note" style="margin-top:14px">This is a public game, not a controlled study. <a href="/api/data">Download every guess</a> as open data, with no names and no audio.</p>`, false);
   requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-l]', main).forEach((x) => { x.style.left = x.dataset.l + '%'; if (x.dataset.w) x.style.width = x.dataset.w + '%'; })));
   $('#lang').value = which; $('#lang').onchange = (e) => map(e.target.value); $('#g').onclick = startGuess;
 }
@@ -331,14 +340,17 @@ async function about(english) {
     <h3>Your voice and privacy</h3>${p('a4')}${p('a5')}
     <h3>What each Sarvam tool does</h3><p><b>Sarvam’s latest TTS model</b> is the AI voice, and acts each line in five feelings. <b>Saaras</b> hears what a player recorded. <b>Prism</b> checks that the player said the given line, and rejects lines whose words already give the feeling away. <b>Sarvam Translate</b> writes this page in ten languages and turns every line back into English, so we can check it. <b>Sarvam 105B</b> explains the results, using only the numbers we counted. <b>Content Studio</b> dubbed the spoken guide into ten languages.</p>
     <p>In the Agent Factory, <b>Dictate</b> writes down what you say, <b>Document AI</b> reads a page you photograph, <b>Prism</b> checks each message for anything that needs care, and <b>Sarvam 105B</b> writes the reply and its feeling. For facts and quizzes, a second model from <b>Token Factory</b> checks the answer. Then <b>Sarvam’s latest TTS model</b> says it. Your messages and photos are not stored. A reply is kept for half an hour so that it can be voiced and rated.</p>
+    <p>In the <a href="#battle">Acting Battle</a>, your phone measures your two recordings with our own code. They leave your phone only if you put them in the game. In the <a href="#coach">Feeling Coach</a>, <b>Prism</b> checks your line, <b>Sarvam’s latest TTS model</b> says it three ways, and <b>Saaras</b> hears whether every word survived. Your line is not stored.</p>
     ${mine.length ? `<button class="quiet" id="d">${t('del')} (${mine.length})</button>` : ''}<button class="go" id="g">${t('play')}</button>`, false);
   if ($('#en')) $('#en').onclick = () => about(true);
   if (mine.length) $('#d').onclick = () => erase(mine.map((x) => x.id), about); $('#g').onclick = () => { history.replaceState(null, '', '/'); startGuess(); };
 }
 const agents = agentFactory({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, box, session, fail, burst, share, envelope, toWav, base64, calm, ui, pickLang,
   lang: () => lang, screen: () => screen, view: (f) => { view = f; }, locale: () => ({ od: 'or' }[ui()] || ui()) + '-IN', play: () => startGuess(), record: () => act(), results: () => map() });
+const rooms = studio({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, playBtn, box, session, fail, burst, share, envelope, recorder, base64, calm, ui, feel, feel2, picker, setLang, sent, NAMES, linkNumbers,
+  lang: () => lang, screen: () => screen, view: (f) => { view = f; }, known: (ids) => { ids.forEach((id) => heard.add(id)); box.set('heard', [...heard].slice(-80)); } });
 $$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ guess: startGuess, act, agents: agents.gallery, map: () => map() })[b.dataset.go](); }; });
-const byHash = () => ({ '#about': about, '#agents': agents.gallery })[location.hash] || agents.fromLink(location.hash);
+const byHash = () => ({ '#about': about, '#agents': agents.gallery, '#battle': () => rooms.battle(), '#coach': () => rooms.coach() })[location.hash] || agents.fromLink(location.hash) || rooms.fromLink(location.hash);
 $('#show').onclick = () => { actor.poke(); navigator.vibrate?.(12); };
 setTimeout(() => enter3d(actor, $('#show'), agents.repaint), 350);
 addEventListener('hashchange', () => (byHash() ? byHash()() : home()));

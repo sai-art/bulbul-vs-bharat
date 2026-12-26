@@ -10,6 +10,9 @@ const STYLES = { warm: 'agWarm', bright: 'agBright', deep: 'agDeep' };
 const READS = ['teacher', 'story', 'calendar', 'cook', 'own'];
 const mood = (f) => (f === 'calm' ? 'still' : f);
 
+/** Emergency numbers in a notice can be tapped to call. */
+export const linkNumbers = (html) => html.replace(/\b(112|108|14416)/g, '<a href="tel:$1">$1</a>');
+
 export function agentFactory(x) {
   const { $, $$, esc, t, two, show, nav, actor, paint, sound, player, box, session, fail } = x, main = $('#main');
   const saved = () => box.get('agents', []).filter((a) => a?.name && a?.job).slice(0, 6);
@@ -160,10 +163,8 @@ export function agentFactory(x) {
     if ($('#drop')) $('#drop').onclick = () => { box.set('agents', saved().filter((a) => a.name !== own.name || a.job !== own.job)); gallery(); };
   }
   const screen = () => x.screen();
-  /** Emergency numbers in a notice can be tapped to call. */
-  const linkNumbers = (html) => html.replace(/\b(112|108|14416)/g, '<a href="tel:$1">$1</a>');
   /** Swaps the flat pictures for the 3D ones when they are ready. */
-  const repaint = () => $$('.agent > svg').forEach((s) => { const b = s.parentElement; s.outerHTML = agentArt(b.dataset.agent || 'own', 'happy'); });
+  const repaint = () => $$('.agent:not([data-open]) > svg').forEach((s) => { const b = s.parentElement; s.outerHTML = agentArt(b.dataset.agent || 'own', 'happy'); });
   const pack = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([o.name, o.job, o.style])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   /** Opens an agent that a friend made. Everything about it is in the link, and nothing is stored on the server. */
   function fromLink(hash) {
