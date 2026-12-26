@@ -7,6 +7,7 @@ import { factsFrom, onlyKnownNumbers, range, verdict, weakest } from '../lib/gam
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '../public/languages.js';
 import { BASELINE, isRow } from '../lib/baseline.js';
 import { ACTORS, measure, summary } from '../lib/checkup.js';
+import { samples, steps, voice } from '../public/measure.js';
 import { ACTIONS, AGENTS, cut, readReply } from '../lib/agents.js';
 import { explain } from '../api/admin.js';
 import { EMOTIONS, LANGS, LINES } from '../lib/config.js';
@@ -323,4 +324,32 @@ test('a call that hangs is tried again, so an agent still answers', async () => 
   const [status, r] = await say({ agent: 'guide' }); assert.equal(status, 200); assert.equal(r.say, 'Hello again.'); assert.equal(hung, 2);
   let voice = 0; globalThis.fetch = async (u, i) => { if (String(u).endsWith('/text-to-speech')) { voice++; throw new DOMException('timed out', 'TimeoutError'); } return real(u, i); };
   assert.equal((await send('/api/agent', { do: 'voice', session: sid(), id: r.id }))[0], 502); assert.equal(voice, 1); globalThis.fetch = real;
+});
+test('the Acting Battle gives one line with the AI and never an actor-only sentence', async () => {
+  const [status, b] = await send('/api/line?battle=1&lang=en&line=en-who'); assert.equal(status, 200);
+  assert.equal(b.id, 'en-who'); assert.ok(b.ai > 0); assert.match(b.clips.happy, /^[\w-]+$/); assert.notEqual(b.clips.happy, b.clips.sad);
+  for (let i = 0; i < 15; i++) assert.doesNotMatch((await send('/api/line?battle=1&lang=bn'))[1].id, /^bn-s\d/);
+  assert.equal((await send('/api/line?battle=1&lang=xx'))[0], 400);
+});
+test('the phone and the server measure a voice with the same code', () => {
+  const wav = tone(1.2, 200), here = voice(samples(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.length)));
+  assert.equal(here.pitch, measure(wav).pitch); assert.equal(steps(400, 200), 12); assert.equal(steps(200, 400), 12); assert.equal(steps(null, 200), null);
+  assert.equal(voice(new Float32Array(16000)).pitch, null);
+});
+test('the Feeling Coach hides which voice is which until one is picked, and counts one pick', async () => {
+  mock.transcript = null; const at = calls.length, s = sid(), ask = (o) => send('/api/agent', { do: 'coach', session: s, lang: 'en', feeling: 'sad', text: 'The train is late again.', ...o });
+  const [status, r] = await ask({ text: '<angry>The train is late again.' }); assert.equal(status, 200); assert.equal(r.takes.length, 3); // a direction typed by a visitor is removed
+  assert.ok(calls.slice(at).filter((c) => c.path === '/text-to-speech').every((c) => !c.body.text.includes('angry'))); assert.deepEqual(Object.keys(r).sort(), ['id', 'takes']);
+  const said = calls.slice(at).filter((c) => c.path === '/text-to-speech').map((c) => c.body); assert.equal(said.length, 3);
+  assert.deepEqual(said.map((b) => b.text.startsWith('<sad>')).sort(), [false, true, true]); assert.equal(said.filter((b) => b.pace).length, 1);
+  const pick = (o) => send('/api/agent', { do: 'choose', session: s, id: r.id, index: 1, ...o }), [ok, out] = await pick(); assert.equal(ok, 200);
+  assert.deepEqual(out.takes.map((k) => k.kind).sort(), ['asked', 'bold', 'plain']); assert.equal(Object.values(out.others).reduce((a, b) => a + b), 1);
+  await pick({ index: 2 }); assert.equal(Object.values((await send('/api/stats'))[1].coach.sad).reduce((a, b) => a + b), 1);
+  assert.equal((await pick({ index: 9 }))[0], 404); assert.equal((await pick({ id: 'nope' }))[0], 404);
+});
+test('the Feeling Coach refuses bad lines before any voice is made', async () => {
+  const at = calls.length, ask = (o) => send('/api/agent', { do: 'coach', session: sid(), lang: 'en', feeling: 'sad', text: 'The train is late again.', ...o });
+  assert.equal((await ask({ text: '12' }))[0], 400); assert.equal((await ask({ feeling: 'bored' }))[0], 400);
+  mock.guard = { unsafe: 0.9 }; assert.equal((await ask())[0], 422); mock.guard = { selfharm: 0.9 }; assert.equal((await ask())[1].notice, 'selfharm'); mock.guard = { ok: 1 };
+  assert.equal(calls.slice(at).filter((c) => c.path === '/text-to-speech').length, 0);
 });
