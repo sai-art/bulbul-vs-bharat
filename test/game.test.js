@@ -6,10 +6,11 @@ import { calls, installMock, mock, tone } from './mock.js';
 import { factsFrom, onlyKnownNumbers, range, verdict, weakest } from '../lib/game.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '../public/languages.js';
 import { BASELINE, isRow } from '../lib/baseline.js';
+import { ACTORS, measure, summary } from '../lib/checkup.js';
 import { ACTIONS, AGENTS, cut, readReply } from '../lib/agents.js';
 import { explain } from '../api/admin.js';
 import { EMOTIONS, LANGS, LINES } from '../lib/config.js';
-import { prepare, readWav } from '../lib/wav.js';
+import { prepare, readWav, writeWav } from '../lib/wav.js';
 
 let base;
 const sid = () => randomBytes(16).toString('hex');
@@ -290,4 +291,29 @@ test('studio WAV files open too: 24 bit, float and extended headers', () => {
   const make = (bits, kind, put, ext) => { const n = 1600, by = bits / 8, f = ext ? 40 : 16, b = Buffer.alloc(28 + f + n * by); b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(f, 16); b.writeUInt16LE(ext ? 0xfffe : kind, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(48000, 24); b.writeUInt16LE(by, 32); b.writeUInt16LE(bits, 34); if (ext) b.writeUInt16LE(kind, 44); b.write('data', 20 + f); b.writeUInt32LE(n * by, 24 + f); for (let i = 0; i < n; i++) put(b, 28 + f + i * by); return b; };
   for (const b of [make(24, 1, (d, i) => d.writeIntLE(4194304, i, 3)), make(32, 3, (d, i) => d.writeFloatLE(0.5, i)), make(24, 1, (d, i) => d.writeIntLE(4194304, i, 3), true)]) { const r = readWav(b); assert.equal(r.samples.length, 1600); assert.ok(Math.abs(r.samples[800] - 0.5) < 1e-6); }
   assert.throws(() => readWav(make(8, 1, () => {})));
+});
+test('pitch and length are measured correctly on known sounds', () => {
+  for (const hz of [95, 180, 260, 390]) { const m = measure(prepare(tone(1, hz)).wav); assert.ok(Math.abs(m.pitch / hz - 1) < 0.03, `${hz} came out as ${m.pitch}`); assert.ok(m.moves < 0.6); assert.ok(Math.abs(m.seconds - 1) < 0.05); }
+  // A voice-like sound with strong overtones must not be read an octave too high or too low.
+  const rich = writeWav(Float32Array.from({ length: 16000 }, (_, i) => [1, 0.9, 0.7, 0.5].reduce((s, a, k) => s + a * Math.sin((i * 140 * (k + 1) * 6.28318) / 16000), 0) / 4)); assert.ok(Math.abs(measure(prepare(rich).wav).pitch / 140 - 1) < 0.03);
+});
+test('the actors for the check-up are the right clips: one person, four feelings', () => {
+  assert.equal(ACTORS.length, 40); assert.equal(new Set(ACTORS.map((a) => a.row)).size, 40);
+  for (const a of ACTORS) { assert.equal(a.sentence, 7); assert.equal(a.row, (a.sex === 'M' ? 3500 : 0) + (a.speaker - 1) * 350 + 7 * 35 + ['ANGRY', 'DISGUST', 'FEAR', 'HAPPY', 'NEUTRAL', 'SAD', 'SURPRISE'].indexOf({ angry: 'ANGRY', fear: 'FEAR', happy: 'HAPPY', sad: 'SAD' }[a.emotion]) * 5); }
+});
+test('the check-up counts clips, compares like with like, and lists what to fix', () => {
+  const c = (emotion, pitch, seconds, same = 1, line = 'en-who') => ({ id: emotion + line, line, lang: 'en', emotion, heard: 'x', same, pitch, moves: 1, seconds });
+  const r = summary([c('happy', 200, 1), c('sad', 100, 2), c('angry', 150, 1), c('fear', 150, 1), c('confused', 150, 1, 0.2), c('sad', 90, 1, 1, 'en-came')], ['happy', 'sad', 'angry', 'fear'].map((emotion, i) => ({ who: 'F1', emotion, pitch: 100 * 2 ** (i / 12), seconds: 1 })));
+  assert.equal(r.n, 6); assert.equal(r.same, 5); assert.equal(r.langs.en.sets, 1); assert.equal(r.langs.en.pitch, 12); assert.equal(r.langs.en.speed, 100); assert.equal(r.actors.pitch, 3); assert.equal(r.fix.length, 1); assert.equal(r.fix[0].emotion, 'confused'); assert.equal(r.ai.sets, 0);
+});
+test('people need several feelings before they are compared with the AI', () => {
+  const side = (n, cells) => ({ share: 0.5, range: [0.2, 0.8], cells: ['a', 'b', 'c', 'd', 'e'].map((_, i) => ({ n: i < cells ? n : 0 })) });
+  assert.equal(verdict({ human: side(12, 1), bulbul: side(12, 5) }), 'open'); assert.equal(verdict({ human: side(12, 4), bulbul: side(12, 5) }), 'close');
+});
+test('the check-up makes missing voices once, tests each clip once and never repeats', async () => {
+  const real = globalThis.fetch; globalThis.fetch = async (u, i) => (String(u).includes('huggingface') ? new Response('{}', { status: 503 }) : real(u, i));
+  let last; for (let i = 0; i < 12; i++) { last = (await send('/api/ready?checkup=1'))[1]; if (!last.left.lines && !last.left.voices && !last.left.clips) break; }
+  assert.deepEqual([last.left.lines, last.left.voices, last.left.clips], [0, 0, 0]);
+  const before = calls.length; await send('/api/ready?checkup=1'); assert.equal(calls.length, before);
+  const { checkup } = (await send('/api/stats'))[1]; assert.ok(checkup.n > 240 && checkup.n <= 262); assert.equal(checkup.same, checkup.n); assert.equal(checkup.langs.bn.sets, 4); globalThis.fetch = real;
 });
