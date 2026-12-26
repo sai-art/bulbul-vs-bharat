@@ -9,7 +9,7 @@ export function installMock() {
   globalThis.fetch = async (url, init) => {
     if (String(url) === 'https://store.test/up') { calls.push({ path: 'upload', headers: init.headers }); return new Response('', { status: 201 }); }
     if (String(url).startsWith('https://store.test/')) return new Response(tone(2), { status: 200, headers: { 'content-type': 'audio/mpeg' } });
-    if (String(url).startsWith('https://apps.sarvam.ai/api/app-runtime/')) { calls.push({ path: 'call', headers: init.headers }); return new Response(JSON.stringify({ url: `${process.env.MOCK_PHONE || 'wss://calls.test'}/live?token=1`, reference_id: 'ref1' }), { status: 200 }); }
+    if (String(url).startsWith('https://apps.sarvam.ai/api/app-runtime/')) { calls.push({ path: 'call', headers: init.headers }); if (mock.noCalls) return new Response('{}', { status: 401 }); return new Response(JSON.stringify({ url: `${process.env.MOCK_PHONE || 'wss://calls.test'}/live?token=1`, reference_id: 'ref1' }), { status: 200 }); }
     if (!String(url).startsWith('https://api.sarvam.ai')) return real(url, init);
     const path = new URL(url).pathname, body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
     calls.push({ path, body, headers: init.headers });

@@ -8,6 +8,7 @@ import { ABOUT, FEELINGS, LANGUAGES, UI } from '../public/languages.js';
 import { BASELINE, isRow } from '../lib/baseline.js';
 import { ACTORS, measure, summary } from '../lib/checkup.js';
 import { samples, steps, voice } from '../public/measure.js';
+import { one } from '../lib/store.js';
 import { ACTIONS, AGENTS, cut, readReply } from '../lib/agents.js';
 import { explain } from '../api/admin.js';
 import { EMOTIONS, LANGS, LINES } from '../lib/config.js';
@@ -367,4 +368,8 @@ test('the Agent Team gets two to four different agents, and only ones that exist
   const [status, r] = await ask(); assert.equal(status, 200); assert.deepEqual(r.team.map((m) => m.agent), ['cook', 'music']); assert.match(calls.at(-1).body.messages[0].content, /Today is 20\d\d-\d\d-\d\d/);
   mock.reply = { title: 'Party', team: [{ agent: 'cook', part: 'Make a menu for 8 people.' }] }; assert.equal((await ask())[0], 502); mock.reply = old;
   assert.equal((await ask({ text: '1234567' }))[0], 400); mock.guard = { unsafe: 0.9 }; assert.equal((await ask())[1].notice, 'unsafe'); mock.guard = { ok: 1 };
+});
+test('the page offers live calls only when Sarvam accepts the key', async () => {
+  const clear = () => one('DEL', 'calls:ok'), offered = async () => (await send('/api/ready'))[1].calls;
+  await clear(); mock.noCalls = true; assert.equal(await offered(), false); await clear(); mock.noCalls = false; assert.equal(await offered(), true); mock.noCalls = true; assert.equal(await offered(), true); mock.noCalls = false;
 });
