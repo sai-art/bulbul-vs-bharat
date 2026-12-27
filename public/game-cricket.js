@@ -3,7 +3,7 @@ import { T, World, Being, ball, box, ease, group, mat, mesh, tree } from '/world
 
 const PACE = { angry: .66, happy: 1, sad: 1.5 };
 export default function cricket(k) {
-  const w = new World(k.canvas, { sky: 0xffdcb0, ground: 0xd9b98a, fov: 42 }), bowler = new Being('person', .5, { shirtTone: 0xe8503a, collarTone: 0xb8321f }), hitter = new Being('bird', .42); const s = w.scene, wood = mat(0xe3b878);
+  const w = new World(k.canvas, { sky: 0xffdcb0, ground: 0xd9b98a, fov: 42, clear: 9, grass: 90 }), bowler = new Being('person', .5, { shirtTone: 0xe8503a, collarTone: 0xb8321f }), hitter = new Being('bird', .42); const s = w.scene, wood = mat(0xe3b878);
   const bat = group(box(.22, 1.05, .1, wood, 0, -.72, 0, .05), mesh(new T.CylinderGeometry(.045, .045, .5, 10), 0x2458c5, 0, .02, 0)), hand = group(bat); hand.position.set(.62, 1.15, .15); hitter.g.add(hand); hand.scale.setScalar(1 / .42 * .95); hand.position.multiplyScalar(1 / .42 * .8);
   hitter.g.position.set(-.75, 0, 2.6); hitter.g.rotation.y = Math.PI - .5; s.add(bowler.g, hitter.g, box(2.3, .03, 15, 0xc99f69, 0, .01, -3, .01));
   const sticks = (z) => group(...[-.16, 0, .16].map((x) => mesh(new T.CylinderGeometry(.035, .035, .95, 10), 0xf6efe2, x, .48, z)), box(.42, .04, .05, 0xf6efe2, 0, .97, z, .01)), mine = sticks(3.3); s.add(mine, sticks(-8.6));
@@ -15,15 +15,17 @@ export default function cricket(k) {
   const shot = ball(.13, mat(0xd22f2a, { roughness: .45 }), 0, 1.4, -8), ringed = mesh(new T.TorusGeometry(.42, .025, 10, 40), new T.MeshBasicMaterial({ color: 0xffffff })); ringed.castShadow = false; shot.visible = ringed.visible = false; s.add(shot, ringed);
   let n = 0, state = 'wait', at = 0, pace = 1, feeling = 'happy', talk = null, swung = null, swing = 0, fly = null, bag = [], cheer = 0;
   const pick = () => { if (!bag.length) bag = ['angry', 'happy', 'sad', ...(n > 5 ? ['angry', 'sad'] : [])].filter((e) => k.voices[e]?.length).map((e) => [Math.random(), e]).sort((a, b) => a[0] - b[0]).map(([, e]) => e); return bag.pop(); };
-  function bowl() { n++; feeling = pick(); pace = PACE[feeling] * Math.max(.74, 1 - n * .012); talk = k.say(k.any(k.voices[feeling])); bowler.level = () => talk?.level() || 0; state = 'talk'; swung = null; fly = null; shot.visible = false; shot.material.transparent = true; shot.material.opacity = 1; mine.rotation.x = 0; bowler.feeling = 'still'; }
+  // No clip comes twice in a row.
+  let last = null; const fresh = (e) => { const list = k.voices[e], c = k.any(list.length > 1 ? list.filter((v) => v !== last) : list); last = c; return c; };
+  function bowl() { n++; feeling = pick(); pace = PACE[feeling] * Math.max(.74, 1 - n * .012); talk = k.only(fresh(feeling)); bowler.level = () => talk?.level() || 0; state = 'talk'; swung = null; fly = null; shot.visible = false; shot.material.transparent = true; shot.material.opacity = 1; mine.rotation.x = 0; bowler.feeling = 'still'; }
   const hit = k.button('hit', `<span>${k.t('gmHit')}</span>`, [' ', 'Enter', 'ArrowUp'], () => { if (swung !== null || state === 'over') return; swing = 1; if (state !== 'ball') { if (state === 'run') swung = 9; return; } swung = at - pace; judge(); }); k.on(k.canvas, 'pointerdown', (e) => { e.preventDefault(); hit.press(); });
   async function judge() {
     const off = Math.abs(swung), runs = off <= .06 ? 6 : off <= .11 ? 4 : off <= .17 ? 2 : off <= .24 ? 1 : 0; if (!runs) return; // a miss: the ball goes on to the stumps
     state = 'hit'; const side = Math.max(-1, Math.min(1, swung * 9)); fly = { v: [side * 4 + (Math.random() - .5) * 2, runs === 6 ? 8.6 : runs === 4 ? 4.2 : 2.2, runs === 6 ? -13 : runs === 4 ? -12 : -6] }; k.FX.hit(); w.shake = runs > 3 ? .7 : .3; k.add(runs); k.toast(`+${runs}`, 'good'); cheer = runs > 3 ? 1.8 : .6; hitter.feeling = 'happy'; w.pop(0, .9, 1.9, [0xffffff, 0xffcb3d], runs * 3); navigator.vibrate?.(25);
-    const call = k.lines[{ 6: 'six', 4: 'four' }[runs]]; await k.wait(420); if (call) k.say(call); await k.wait(runs > 3 ? 1500 : 700); if (k.alive()) { hitter.feeling = 'still'; bowl(); }
+    const call = k.lines[{ 6: 'six', 4: 'four' }[runs]]; if (runs > 3) k.sfx('cheer', .5); await k.wait(420); const h = call && k.only(call); await k.wait(runs > 3 ? 900 : 700); while (h && !h.ended() && k.alive()) await k.wait(80); await k.wait(200); if (k.alive()) { hitter.feeling = 'still'; bowl(); }
   }
   async function out() {
-    state = 'over'; k.toast(k.words('gmOut'), 'bad'); k.FX.bad(); hitter.feeling = 'sad'; bowler.feeling = 'happy'; w.shake = .6; if (k.lines.out) { await k.wait(300); k.say(k.lines.out); } await k.wait(1500); if (!(await k.miss())) return; hitter.feeling = 'still'; await k.wait(300); if (k.alive()) bowl();
+    state = 'over'; k.toast(k.words('gmOut'), 'bad'); k.FX.bad(); hitter.feeling = 'sad'; bowler.feeling = 'happy'; w.shake = .6; k.sfx('stumps', .8); if (k.lines.out) { await k.wait(300); k.only(k.lines.out); } await k.wait(1500); if (!(await k.miss())) return; hitter.feeling = 'still'; await k.wait(300); if (k.alive()) bowl();
   }
   const home = () => (w.cam.aspect < .8 ? [.5, 3, 8.6, -.12, 1.0, -2.5] : [.95, 2.5, 7.6, -.05, 1.15, -3.5]);
   w.look(...home()); setTimeout(() => { if (k.alive()) bowl(); }, 500);

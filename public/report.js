@@ -87,5 +87,11 @@ export function voiceCheckup(c, which) {
 /** Mango Heist: how long people needed to stop once the voice was angry. */
 export function feltCard(felt, which) {
   const rows = Object.entries(felt || {}).filter(([l, f]) => f && f.ms && (which === 'all' || l === which)).sort((a, b) => a[1].ms - b[1].ms); if (!rows.length) return '';
-  return `<section class="card"><h2>How fast people feel anger</h2><p>From Mango Heist: the time from the first angry sound until the player stopped. This is the middle value, and it includes the time a finger needs to move.</p>${table(['Language', 'Time', 'Times measured'], rows.map(([l, f]) => [LANGUAGES[l].english, `${(f.ms / 1000).toFixed(2)} s`, f.n]))}</section>`;
+  return `<section class="card"><h2>How fast people feel anger</h2><p>From Mango Heist: the time from the first angry sound until the player stopped. The time is the middle value of the good stops only, and it includes the time a finger needs to move. Players who did not stop in time are counted in the last column and are not part of the time.</p>${table(['Language', 'Time to stop', 'Stopped in time', 'Too late'], rows.map(([l, f]) => [LANGUAGES[l].english, `${(f.ms / 1000).toFixed(2)} s`, f.n - f.late, f.late]))}</section>`;
+}
+/** The Daily Challenge: how often a feeling is named right within seven seconds, and what it is mistaken for. */
+export function quickCard(named, which, least = 10) {
+  const sum = {}; for (const [l, by] of Object.entries(named?.langs || {})) if (which === 'all' || l === which) for (const [e, o] of Object.entries(by)) { const s = (sum[e] ||= { n: 0, right: 0, as: {} }); s.n += o.n; s.right += o.right; for (const [x, n] of Object.entries(o.as)) s.as[x] = (s.as[x] || 0) + n; }
+  const rows = FEELINGS.filter((e) => sum[e]?.n >= least).map((e) => { const s = sum[e], [x, n] = Object.entries(s.as).sort((a, b) => b[1] - a[1])[0] || []; return [NAMES[e], `${s.right} of ${s.n}`, x ? `${x === 'late' ? 'no answer in time' : NAMES[x]} (${n})` : 'none']; }); if (!rows.length) return '';
+  return `<section class="card"><h2>Quick ears</h2><p>From the Daily Challenge: everyone hears the same ten AI voices and has seven seconds to name each feeling. Only the first try of the day counts. A lucky guess is right one time in five.</p>${table(['AI feeling', 'Named right', 'Most common mistake'], rows)}</section>`;
 }

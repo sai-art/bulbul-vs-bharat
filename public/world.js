@@ -1,8 +1,8 @@
 // The 3D world that every game shares: the light, the camera, the clock, and characters that walk and speak.
 import * as T from '/vendor/three.js';
 import { POSE } from '/cast.js';
-import { ball, bird, box, group, mat, mesh, person, pill, ring } from '/stage3d.js';
-export { T, ball, box, group, mat, mesh, pill, ring };
+import { ball, bird, box, group, mat, mesh, person, pill, ring, star } from '/stage3d.js';
+export { T, ball, box, group, mat, mesh, pill, ring, star };
 
 export const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
@@ -36,13 +36,38 @@ export function tree(h = 3, leaf = 0x4fae5b, fruit = 0) {
 const gold = () => mat(0xffa91f, { roughness: .4 });
 export function mango() { const b = ball(.2, gold(), 0, 0, 0, .85, 1.12, .8), l = ball(.07, 0x2f8f46, .05, .25, 0, 1.7, .35, .8); b.rotation.z = .25; return group(b, l); }
 
+let soft = null;
+/** A round glow that fades out, for the sun, lamps and dust. */
+export function halo() { if (soft) return soft; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), a = g.createRadialGradient(64, 64, 4, 64, 64, 64); a.addColorStop(0, 'rgba(255,250,225,1)'); a.addColorStop(.18, 'rgba(255,246,205,.85)'); a.addColorStop(.45, 'rgba(255,240,190,.25)'); a.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); soft = new T.CanvasTexture(c); return soft; }
+/** A cloud of a few soft balls. */
+export const cloud = (s = 1, c = 0xffffff) => { const m = new T.MeshStandardMaterial({ color: c, roughness: 1, emissive: c, emissiveIntensity: .25 }), g = group(ball(.9, m, 0, 0, 0, 1.4, .85, .9), ball(.7, m, 1.05, -.12, 0, 1.25, .75, .8), ball(.65, m, -1.05, -.14, .1, 1.2, .72, .8), ball(.6, m, .35, .42, -.1)); g.traverse((o) => { o.castShadow = o.receiveShadow = false; }); g.scale.setScalar(s); return g; };
+
 export class World {
-  constructor(canvas, { sky = 0xcfebff, ground = 0x9bd58a, fov = 46, light = 1 } = {}) {
-    this.canvas = canvas; this.fov = fov; const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.ratio = Math.min(2, devicePixelRatio || 1); r.setPixelRatio(this.ratio); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
-    const s = this.scene = new T.Scene(); s.background = new T.Color(sky); this.cam = new T.PerspectiveCamera(fov, 1, .1, 120); this.eye = new T.Vector3(); this.aim = new T.Vector3();
-    this.hemi = new T.HemisphereLight(0xffffff, 0xb9c9a8, 1.7 * light); const k = this.key = new T.DirectionalLight(0xfff0d8, 2.1 * light); k.position.set(-5, 9, 6); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 }); k.shadow.radius = 4; k.shadow.bias = -.0005; k.shadow.normalBias = .04; s.add(this.hemi, k, k.target);
+  /** clear: how far from the middle grass and hills stay away. grass, hills: how much of each. far: where the haze hides everything. */
+  constructor(canvas, { sky = 0xcfebff, ground = 0x9bd58a, fov = 46, light = 1, clear = 3.4, grass = 220, hills = true, far = 58, sun = [-16, 13, -44] } = {}) {
+    this.canvas = canvas; this.fov = fov; const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.ratio = Math.min(2, devicePixelRatio || 1); r.setPixelRatio(this.ratio); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.06;
+    const s = this.scene = new T.Scene(); s.background = new T.Color(sky); s.fog = new T.Fog(sky, far * .38, far); this.cam = new T.PerspectiveCamera(fov, 1, .1, 120); this.eye = new T.Vector3(); this.aim = new T.Vector3();
+    this.hemi = new T.HemisphereLight(0xffffff, 0xb9c9a8, 1.7 * light); const k = this.key = new T.DirectionalLight(0xfff0d8, 2.1 * light); k.position.set(-5, 9, 6); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 }); k.shadow.radius = 4; k.shadow.bias = -.0005; k.shadow.normalBias = .04; const back = this.back = new T.DirectionalLight(0xbfd8ff, .9 * light); back.position.set(6, 5, -9); s.add(this.hemi, k, k.target, back);
     this.floor = mesh(new T.CylinderGeometry(70, 70, .2, 48), mat(ground, { roughness: 1 }), 0, -.1, 0); this.floor.castShadow = false; s.add(this.floor);
+    this.dome = new T.Mesh(new T.SphereGeometry(100, 24, 18), new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, toneMapped: false })); this.dome.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(this.dome.geometry.attributes.position.count * 3), 3)); s.add(this.dome);
+    if (sun) { const glow = new T.Mesh(new T.CircleGeometry(16, 40), new T.MeshBasicMaterial({ map: halo(), transparent: true, depthWrite: false, fog: false, toneMapped: false })); glow.position.set(...sun.map((v) => v * 1.9)); glow.lookAt(0, 2, 0); this.sun = glow; s.add(glow); }
+    this.hillsM = mat(ground, { roughness: 1 }); if (hills) for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 1.3 - Math.PI * .65, o = ball(1, this.hillsM, Math.sin(a) * 44, -2.5, -Math.cos(a) * 44, 11 + (i * 5 % 4) * 2.5, 6 + (i * 7 % 5), 9); o.castShadow = o.receiveShadow = false; s.add(o); }
+    this.tufts = []; if (grass) this.sow(grass, clear); this.paint(sky, ground);
     this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(canvas.parentElement); this.fit(); this.slow = []; this.shake = 0;
+  }
+  /** Grass and small flowers, each kind drawn in one go so that phones can keep up. */
+  sow(n, clear) {
+    const spot = (i) => { const u = (i * .754877) % 1, v = (i * .569840) % 1, side = i % 2 ? 1 : -1; return [side * (clear + u * u * 13), v * 40 - 26]; }, d = new T.Object3D();
+    const blade = new T.ConeGeometry(.055, .42, 4); blade.translate(0, .2, 0); const g = new T.InstancedMesh(blade, this.grassM = mat(0xffffff, { roughness: 1 }), n * 3), f = new T.InstancedMesh(new T.SphereGeometry(.075, 8, 6), mat(0xffffff, { roughness: .8 }), Math.round(n / 4));
+    for (let i = 0; i < n; i++) { const [x, z] = spot(i + 1); for (let j = 0; j < 3; j++) { d.position.set(x + (j - 1) * .11, 0, z + (j % 2) * .1); d.rotation.set((j - 1) * .2, i, (1 - j) * .32); d.scale.setScalar(.7 + ((i * 7 + j) % 5) * .16); d.updateMatrix(); g.setMatrixAt(i * 3 + j, d.matrix); } }
+    for (let i = 0; i < f.count; i++) { const [x, z] = spot(i * 3 + 2); d.position.set(x + .3, .2 + (i % 3) * .07, z + .2); d.rotation.set(0, 0, 0); d.scale.set(1, .6, 1); d.updateMatrix(); f.setMatrixAt(i, d.matrix); f.setColorAt(i, new T.Color([0xffffff, 0xffcb3d, 0xff8fa3, 0xb79bff][i % 4])); }
+    g.castShadow = f.castShadow = false; g.receiveShadow = true; g.frustumCulled = f.frustumCulled = false; this.grass = g; this.scene.add(g, f);
+  }
+  /** Colours the sky from the ground up, the haze, the floor, the hills and the grass. */
+  paint(sky, ground) {
+    const top = new T.Color(sky), low = new T.Color(sky).lerp(new T.Color(0xffffff), .45), h = {}; top.getHSL(h); top.setHSL(h.h, Math.min(1, h.s * 1.15), h.l * (h.l > .5 ? .8 : .7)); if (h.l < .3) low.set(sky).lerp(new T.Color(0x6f86c9), .25);
+    const at = this.dome.geometry.attributes, c = new T.Color(); for (let i = 0; i < at.position.count; i++) { c.copy(low).lerp(top, Math.min(1, Math.max(0, at.position.getY(i) / 62)) ** .7); at.color.setXYZ(i, c.r, c.g, c.b); } at.color.needsUpdate = true;
+    this.scene.background.copy(low); this.scene.fog.color.copy(low); this.floor.material.color.set(ground); this.hillsM.color.set(ground).multiplyScalar(.86); if (this.grassM) this.grassM.color.set(ground).multiplyScalar(.78);
   }
   fit() { const b = this.canvas.parentElement.getBoundingClientRect(); this.w = Math.max(2, b.width); this.h = Math.max(2, b.height); this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.fov = this.cam.aspect < .8 ? this.fov + 14 : this.fov; this.cam.updateProjectionMatrix(); }
   /** Where a point of the world is on the screen, in pixels. */
@@ -51,7 +76,7 @@ export class World {
   run(step) {
     let last = performance.now(); this.step = step;
     const frame = (now) => {
-      if (this.closed) return; requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (document.hidden || !this.canvas.isConnected) { if (!this.canvas.isConnected) this.close(); return; }
+      if (this.closed) return; if (!this.frozen) requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (document.hidden || document.body.classList.contains('held') || !this.canvas.isConnected) { if (!this.canvas.isConnected) this.close(); return; }
       const dt = Math.min(.05, raw); this.step(dt); this.shake = Math.max(0, this.shake - dt * 1.8); const j = this.shake * this.shake * .25; this.cam.position.set(this.eye.x + (Math.random() - .5) * j, this.eye.y + (Math.random() - .5) * j, this.eye.z); this.cam.lookAt(this.aim.x, this.aim.y, this.aim.z);
       this.key.position.set(this.aim.x - 5, 9, this.aim.z + 6); this.key.target.position.set(this.aim.x, 0, this.aim.z); this.r.render(this.scene, this.cam);
       // A phone that cannot keep up gets fewer pixels first, and then no shadows.
@@ -65,5 +90,5 @@ export class World {
     (this.bits ||= []).push(...bits);
   }
   drift(dt) { this.bits = (this.bits || []).filter((b) => { b.life -= dt; b.v[1] -= 11 * dt; b.m.position.x += b.v[0] * dt; b.m.position.y = Math.max(.05, b.m.position.y + b.v[1] * dt); b.m.position.z += b.v[2] * dt; b.m.rotation.x += dt * 8; b.m.rotation.y += dt * 6; b.m.scale.setScalar(Math.min(1, b.life * 3)); if (b.life > 0) return true; this.scene.remove(b.m); return false; }); }
-  close() { if (this.closed) return; this.closed = true; this.watch.disconnect(); this.scene.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); this.r.dispose(); this.r.forceContextLoss(); }
+  close() { if (this.closed) return; this.closed = true; this.watch.disconnect(); this.scene.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose?.(); }); this.r.dispose(); this.r.forceContextLoss(); }
 }
