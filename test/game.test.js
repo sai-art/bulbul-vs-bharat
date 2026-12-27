@@ -8,7 +8,7 @@ import { ABOUT, FEELINGS, LANGUAGES, UI } from '../public/languages.js';
 import { BASELINE, isRow } from '../lib/baseline.js';
 import { ACTORS, measure, summary } from '../lib/checkup.js';
 import { samples, steps, voice } from '../public/measure.js';
-import { one } from '../lib/store.js';
+import { many, one } from '../lib/store.js';
 import { ACTIONS, AGENTS, cut, readReply } from '../lib/agents.js';
 import { explain } from '../api/admin.js';
 import { EMOTIONS, LANGS, LINES } from '../lib/config.js';
@@ -435,4 +435,8 @@ test('the Daily Challenge gives everyone the same ten voices and counts only the
 test('the sad bulbul answers with a mood between 0 and 100', async () => {
   const say = (mood) => readReply('friend', JSON.stringify({ say: 'My kite is stuck.', feeling: 'sad', mood }), '2026-12-27T10:00'); assert.deepEqual(say({ show: true, level: 35 }).action, { kind: 'mood', level: 35 }); assert.equal(say({ show: true, level: 900 }).action.level, 100); assert.equal(say({ show: true, level: 'x' }).action, null);
   const old = mock.reply; mock.reply = { say: 'Hee hee!', feeling: 'happy', mood: { show: true, level: 72 } }; const [ok, r] = await send('/api/agent', { do: 'talk', agent: 'friend', lang: 'ta', text: 'A joke', session: sid() }); mock.reply = old; assert.equal(ok, 200); assert.equal(r.action.level, 72);
+});
+test('nothing is sent to the database when there is nothing to ask', async () => {
+  const real = globalThis.fetch; let asked = 0; Object.assign(process.env, { KV_REST_API_URL: 'https://db.test', KV_REST_API_TOKEN: 't' }); globalThis.fetch = async () => { asked++; return new Response('{}', { status: 400 }); };
+  try { assert.deepEqual(await many([]), []); assert.equal(asked, 0); } finally { globalThis.fetch = real; delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; }
 });
