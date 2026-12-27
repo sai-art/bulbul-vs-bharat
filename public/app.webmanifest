@@ -1,0 +1,20 @@
+{
+  "name": "Bulbul vs Bharat",
+  "short_name": "Bulbul",
+  "description": "Hear the voice. Guess the feeling. A free listening game in 10 Indian languages and English.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#cfebff",
+  "theme_color": "#cfebff",
+  "categories": ["games", "entertainment", "education"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Daily Challenge", "url": "/#play=daily" },
+    { "name": "Say it with feeling", "url": "/#say" }
+  ]
+}

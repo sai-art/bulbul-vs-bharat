@@ -1,5 +1,6 @@
 // Cheer Up: the bulbul sits in the rain with one small worry. You have five messages, typed or spoken, to make it smile. Sarvam
 // 105B plays the bird, decides how it feels, and Bulbul says the answer in that feeling. The weather follows the mood.
+import { whileTyping } from '/react.js';
 import { T, World, Being, ball, box, cloud, ease, group, mat, mesh, ring, tree } from '/world.js';
 
 const TURNS = 5, GOAL = 80;
@@ -26,6 +27,7 @@ export default function cheer(k) {
       lock(false); if (matchMedia('(hover: hover)').matches) $('#chm').focus({ preventScroll: true });
     } catch (e) { if (!k.alive()) return; line.className = 'talk'; line.textContent = e.message; bird.feeling = 'sad'; lock(false); if (what.text) $('#chm').value = what.text; }
   }
+  whileTyping($('#chm'), (m) => { if (busy) return; k.hush(); bird.feeling = m || (level >= 65 ? 'happy' : 'sad'); });
   form.onsubmit = (e) => { e.preventDefault(); const text = $('#chm').value.trim(); if (!text || busy) return; $('#chm').value = ''; send({ text }); };
   $('#chk').onclick = async () => {
     if (rec?.state === 'recording') return rec.stop(); if (busy) return; k.hush(); let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { $('#chsay').textContent = 'The microphone is blocked. Allow it for this site, or type instead.'; return; } const free = () => stream.getTracks().forEach((q) => q.stop()); if (!k.alive()) return free();

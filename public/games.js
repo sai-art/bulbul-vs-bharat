@@ -12,6 +12,7 @@ export const GAMES = {
 const CORE = ['pick', 'coin', 'good', 'great', 'over', 'bad', 'pop'];
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3 15.2 3 8.9A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 9 2.1c0 6.3-9 11.6-9 11.6z"/></svg>';
 
+export const CUP = '<svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h4v3a4 4 0 0 1-4.2 4A5.5 5.5 0 0 1 13 14.9V18h3.5v3h-9v-3H11v-3.1A5.5 5.5 0 0 1 7.2 12 4 4 0 0 1 3 8V5h4zm0 4H5v1a2 2 0 0 0 2 2zm10 0v3a2 2 0 0 0 2-2V7z" fill="currentColor"/></svg>';
 export function arcade(x) {
   const { $, $$, esc, t, show, api, sound, session, box, fail, feel, burst, calm } = x, words = (k) => UI[x.ui()][k];
   let ear = null, stopGame = null; const kept = {}, rest = () => Object.keys(GAMES).filter((g) => g !== 'daily');
@@ -20,13 +21,30 @@ export function arcade(x) {
 
   function hub() {
     x.nav('guess'); x.view(hub);
-    show(`<div class="factory"><h1>${t('gmT')}</h1><p class="lead">${t('gmL')}</p>
+    show(`<div class="factory"><h1>${t('gmT')}</h1><p class="lead">${t('gmL')}</p><button class="quiet topbtn" id="best">${CUP}${t('gmBoard')}</button>
       <button class="agent game day" data-game="daily"><img src="/games/daily.jpg" alt="" width="640" height="400"><span><b>${t('g10n')}</b><small>${t('g10d')}</small></span></button><div class="agents games">${rest().map(tile).join('')}
       <button class="agent game flat" id="gg"><i class="row5" aria-hidden="true">${['happy', 'sad', 'angry'].map((e) => face(e)).join('')}</i><span><b>${t('head1')}</b><small>${t('head2')}</small></span></button>
       <button class="agent game flat" id="gb"><i class="row5 warm" aria-hidden="true">${['fear', 'happy', 'confused'].map((e) => face(e)).join('')}</i><span><b>${t('btT')}</b><small>${t('btL')}</small></span></button></div>
       <div id="teams"></div></div>`, false);
-    openTiles(); $('#gg').onclick = x.guess; $('#gb').onclick = x.battle; const here = x.screen();
+    openTiles(); $('#best').onclick = best; $('#gg').onclick = x.guess; $('#gb').onclick = x.battle; const here = x.screen();
     api('stats?' + new URLSearchParams({ board: 'heist', session })).then((b) => { if (here === x.screen()) $('#teams').innerHTML = teams(b.teams); }).catch(() => { /* the scores are a bonus */ });
+  }
+  // ---- names. A player may write one before the first game. It is optional, and Prism checks it before anyone sees it.
+  const nameField = () => `<div class="myname"><label for="mynick">${t('gmNick')}</label><input id="mynick" maxlength="16" autocomplete="off" enterkeyhint="done" value="${esc(box.get('nick', ''))}"><small>${t('gmPriv')}</small></div>`;
+  /** Sends the name when it is new, or when the server is about to forget it after a week. */
+  async function keepName(value) {
+    const name = String(value || '').trim(), last = box.get('nickAt', 0); if (name.length < 2 || (name === box.get('nick', '') && Date.now() - last < 5 * 864e5)) return null;
+    const r = await api('vote', { nick: name, session }); box.set('nick', r.name); box.set('nickAt', Date.now()); return r.name;
+  }
+  /** Today's best in every game on one screen, and where you stand. */
+  async function best() {
+    x.nav('guess'); x.view(best); show(`<div class="factory"><button class="link back" id="bk">← ${t('gmMore')}</button><h1>${t('gmBoard')}</h1><form class="card nameform" id="nf">${nameField()}<button class="quiet">${t('gmSave')}</button><p class="note" id="nm" aria-live="polite"></p></form><div id="lb"><p class="note">${t('loading')}</p></div></div>`, false); $('#bk').onclick = hub; const here = x.screen();
+    const load = async () => {
+      let b; try { b = await api('stats?' + new URLSearchParams({ leaders: 1, session })); } catch (e) { if (here === x.screen()) { $('#lb').innerHTML = ''; fail(e, best); } return; } if (here !== x.screen()) return;
+      if (b.name && !$('#mynick').value) $('#mynick').value = b.name; const ids = Object.keys(GAMES).filter((g) => b.games[g]).sort((p, q) => Boolean(b.games[q].top.length) - Boolean(b.games[p].top.length));
+      $('#lb').innerHTML = `<div class="boards">${ids.map((g) => { const o = b.games[g], mine = o.top.some((r) => r.me); return `<section class="lbgame"><button data-game="${g}"><img src="/games/${g}.jpg" alt="" loading="lazy" width="640" height="400"><b>${t(GAMES[g].n)}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>${o.top.length ? `<ol>${o.top.map((r, i) => `<li class="${r.me ? 'mine' : ''}"><i class="m${i + 1}">${i + 1}</i><b>${r.name ? esc(r.name) : `#${i + 1}`}</b><span>${r.score}</span></li>`).join('')}${!mine && o.place ? `<li class="mine"><i>${o.place}</i><b>${b.name ? esc(b.name) : t('gmPlace')}</b><span>${o.best}</span></li>` : ''}</ol>` : ''}</section>`; }).join('')}</div>`; if (!ids.some((g) => b.games[g].top.length)) $('#lb').insertAdjacentHTML('afterbegin', `<p class="note">${t('gmNone')}</p>`); openTiles();
+    };
+    $('#nf').onsubmit = async (e) => { e.preventDefault(); const b = $('#nf button'); b.disabled = true; $('#nm').textContent = ''; try { box.set('nickAt', 0); await keepName($('#mynick').value); if (here === x.screen()) { $('#nm').textContent = '✓'; await load(); } } catch (err) { if (here === x.screen()) $('#nm').textContent = err.message; } if (here === x.screen()) b.disabled = false; }; load();
   }
   const teams = (list) => { if (!list?.length) return ''; const top = Math.max(1, ...list.map(([, n]) => n)); return `<section class="card"><h2>${t('gmTeams')}</h2><ol class="teams">${list.slice(0, 6).map(([l, n]) => `<li${l === x.lang() ? ' class="mine"' : ''}><i style="width:${Math.max(8, (100 * n) / top)}%"></i><b>${LANGUAGES[l]?.name || esc(l)}</b><span>${n}</span></li>`).join('')}</ol></section>`; };
 
@@ -63,10 +81,11 @@ export function arcade(x) {
   async function play(id) {
     if (!GAMES[id]) return hub(); x.nav('guess'); x.view(() => play(id));
     show(`<div class="arcade${GAMES[id].nolives ? ' nolives' : ''}" data-g="${id}"><canvas aria-hidden="true"></canvas><div class="hud"><div class="lives" id="lives" role="img"></div><b id="toast" aria-live="assertive"></b><div class="points"><span class="sr">${t('gmScore')}</span><b id="pts">0</b></div></div><button id="quit" aria-label="${t('gmPause')}"><i></i><i></i></button><div id="pad"></div>
-      <div class="cover" id="cover" style="background-image:url(/games/${id}.jpg)"><div><h1>${t(GAMES[id].n)}</h1><p>${t(GAMES[id].d)}</p><p class="note">${GAMES[id].clock ? `${t('gmTime')} ` : ''}${t('gmSound')}</p><button class="go" id="st">${t('gmStart')}</button><button class="quiet" id="bk">${t('gmMore')}</button></div></div></div>`, false);
+      <div class="cover" id="cover" style="background-image:url(/games/${id}.jpg)"><div><h1>${t(GAMES[id].n)}</h1><p>${t(GAMES[id].d)}</p><p class="note">${GAMES[id].clock ? `${t('gmTime')} ` : ''}${t('gmSound')}</p>${box.get('nick', '') ? '' : nameField()}<button class="go" id="st">${t('gmStart')}</button><button class="quiet" id="bk">${t('gmMore')}</button></div></div></div>`, false);
     document.body.classList.add('gaming'); const here = x.screen(), alive = () => here === x.screen(); let ready = prepare(id); $('#bk').onclick = hub; $('#quit').hidden = true; $('#main').focus({ preventScroll: true });
     $('#st').onclick = async () => {
-      const b = $('#st'); b.disabled = true; b.textContent = words('loading'); $('.msg')?.remove(); sound.stop();
+      const b = $('#st'); b.disabled = true; keepName($('#mynick')?.value || box.get('nick', '')).catch((e) => console.warn(e.message)); // the game never waits for the name
+      b.textContent = words('loading'); $('.msg')?.remove(); sound.stop();
       try {
         ear ||= new (window.AudioContext || window.webkitAudioContext)(); await ear.resume(); loadFx([...CORE, ...GAMES[id].fx]); const [mod, d] = await Promise.all([import(`/game-${id}.js`), ready.catch(() => prepare(id))]);
         const get = async (v) => { try { return (kept[v] ||= await decode(v)); } catch (e) { if (e.name !== 'AbortError') console.error(e.message); return null; } };
@@ -153,9 +172,9 @@ export function arcade(x) {
     const mine = b.top.some((r) => r.me), row = (r, i) => `<li class="${r.me ? 'mine' : ''}"><i>${i}</i><b>${r.name ? esc(r.name) : `#${i}`}</b><span>${r.score}</span></li>`;
     $('#bd').innerHTML = `<h2>${t('gmBoard')}</h2>${b.top.length ? `<ol class="board">${b.top.map((r, i) => row(r, i + 1)).join('')}${!mine && b.place ? row({ me: true, name: b.name, score: b.best }, b.place) : ''}</ol>` : `<p class="note">${t('gmNone')}</p>`}
       ${b.best ? `<form class="nick" id="nf"><label for="nn">${t('gmNick')}</label><div><input id="nn" maxlength="16" autocomplete="off" value="${esc(b.name || '')}"><button class="quiet">${t('gmSave')}</button></div><p class="note" id="nm" aria-live="polite">${t('gmPriv')}</p></form>` : ''}${teams(b.teams)}`;
-    if ($('#nf')) $('#nf').onsubmit = async (e) => { e.preventDefault(); const f = e.target.querySelector('button'); f.disabled = true; try { await api('vote', { nick: $('#nn').value, session }); const again = await api('stats?' + new URLSearchParams({ board: id, session })); if (alive()) scores(id, again, alive); } catch (err) { if (alive()) { f.disabled = false; $('#nm').textContent = err.message; } } };
+    if ($('#nf')) $('#nf').onsubmit = async (e) => { e.preventDefault(); const f = e.target.querySelector('button'); f.disabled = true; try { const kept = await api('vote', { nick: $('#nn').value, session }); box.set('nick', kept.name); box.set('nickAt', Date.now()); const again = await api('stats?' + new URLSearchParams({ board: id, session })); if (alive()) scores(id, again, alive); } catch (err) { if (alive()) { f.disabled = false; $('#nm').textContent = err.message; } } };
   }
   /** Opens a link that was sent to a friend: #play=heist.te */
   function fromLink(hash) { const m = /^#play=([a-z]+)(?:\.([a-z]+))?$/.exec(hash || ''); if (!m || !GAMES[m[1]]) return null; return () => { if (m[2] && Object.hasOwn(LANGUAGES, m[2])) x.setLang(m[2]); return play(m[1]); }; }
-  return { hub, play, tiles: () => ['daily', ...rest()].slice(0, 7).map(tile).join(''), open: openTiles, fromLink, leave: () => { line.abort(); line = new AbortController(); raw = {}; stopGame?.(); stopGame = null; } };
+  return { hub, best, play, tiles: () => ['daily', ...rest()].slice(0, 7).map(tile).join(''), open: openTiles, fromLink, leave: () => { line.abort(); line = new AbortController(); raw = {}; stopGame?.(); stopGame = null; } };
 }

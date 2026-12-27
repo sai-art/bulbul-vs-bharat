@@ -1,6 +1,7 @@
 // The Agent Factory screens: choose an agent, make one, and talk to it. app.js passes in everything they share.
 import { COLOURS, agentArt } from '/cast.js';
 import { UI } from '/languages.js';
+import { whileTyping } from '/react.js';
 
 export const AGENTS = ['wish', 'guide', 'teacher', 'story', 'music', 'health', 'calendar', 'cook', 'practice'];
 const COLOUR = { wish: 'fear', guide: 'confused', teacher: 'happy', story: 'angry', music: 'still', health: 'sad', calendar: 'happy', cook: 'confused', practice: 'still', own: 'still', team: 'happy' };
@@ -67,8 +68,8 @@ export function agentFactory(x) {
     const wear = (f, label = '', who = agent) => actor.set('bulbul', f, label || `The ${who} agent`, who);
     wear(rest); paint(COLOUR[agent] === 'still' ? null : COLOUR[agent]);
     let busy = false, asked = false, turn = 0, page = '';
-    const add = (cls, html) => { const d = document.createElement('div'); d.className = 'line ' + cls; d.innerHTML = html; log.append(d); d.scrollIntoView({ block: 'nearest', behavior: x.calm() ? 'auto' : 'smooth' }); return d; };
-    const lock = (on) => { busy = on; $('#msg').disabled = $('#mic').disabled = $('#sendMsg').disabled = on; if ($('#photo')) $('#photo').disabled = on; };
+    const add = (cls, html) => { const d = document.createElement('div'); d.className = 'line ' + cls; d.innerHTML = html; log.append(d); d.scrollIntoView({ block: 'nearest', behavior: x.calm() ? 'auto' : 'smooth' }); return d; }, seen = (d) => { if (d.isConnected) d.scrollIntoView({ block: 'nearest', behavior: x.calm() ? 'auto' : 'smooth' }); };
+    let queued = ''; const lock = (on) => { busy = on; $('#mic').disabled = on; $('#say').classList.toggle('busy', on); if (!on && queued) { const text = queued; queued = ''; setTimeout(() => here === screen() && send({ text }), 0); } if ($('#photo')) $('#photo').disabled = on; };
 
     async function send(what) {
       if (team) return together(what.text); if (busy) return; const mine = ++turn; lock(true); sound.stop(); $('.msg')?.remove(); $('#ask')?.remove();
@@ -82,7 +83,7 @@ export function agentFactory(x) {
         past.push({ me: true, text: r.heard }, { me: false, text: r.say }); if (past.length > 6) past.splice(0, 2);
         it.innerHTML = `<p>${esc(r.say)}</p>${r.checked ? `<p class="seal">✓ ${t('agCheck')}</p>` : ''}<p class="wait">${t('agVoice')}</p>`; wear(mood(r.feeling)); if (r.feeling !== 'calm') paint(r.feeling);
         if (r.action) extra(it, r.action);
-        lock(false); voice(it, r, mine);
+        seen(it); lock(false); voice(it, r, mine);
       } catch (e) { if (here !== screen()) return; it.remove(); if (what.text) $('#msg').value = what.text; me.remove(); wear(rest); lock(false); fail(e); }
     }
     /** The Agent Team: one plan, then each agent does its part in turn. The next one thinks while this one speaks. */
@@ -117,9 +118,9 @@ export function agentFactory(x) {
         const buf = await v.arrayBuffer(); if (here !== screen()) return;
         wait.outerHTML = `<button class="play" aria-label="${t('again')}"><b></b><span class="bars" aria-hidden="true"></span></button>`;
         const start = player($('.play', it), { url: URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })), env: x.envelope(buf) }, () => wear(mood(r.feeling), `The ${who} agent, sounding ${r.feeling}`, who));
-        if (mine === turn && (team || !busy) && !recording()) start();
+        if (mine === turn && (team || (!busy && !$('#msg').value)) && !recording()) start();
         if (actor.stage && window.MediaRecorder) film(it, r, buf, who);
-        if (!asked && !team) { asked = true; rate(it, r.id); }
+        if (!asked && !team) { asked = true; rate(it, r.id); } else seen(it);
       } catch (e) { if (here === screen()) wait.textContent = e.message; }
     }
     /** Turns a reply into a short, tall video of the 3D bulbul saying it. It is made on the visitor's own phone. */
@@ -186,7 +187,10 @@ export function agentFactory(x) {
       rec.onstop = async () => { clearTimeout(timer); clearInterval(watch); free(); if (here !== screen()) return; label('agTalk', false); try { send({ audio: await x.base64(await x.toWav(new Blob(parts, { type: rec.mimeType }))) }); } catch { fail(new Error('This recording could not be read. Try again, or type instead.')); } };
       rec.start(); label('agStop', true); timer = setTimeout(() => recording() && rec.stop(), 12000);
     };
-    $('#say').onsubmit = (e) => { e.preventDefault(); const text = $('#msg').value.trim(); if (!text || busy) return; $('#msg').value = ''; send({ text }); };
+    $('#say').onsubmit = (e) => { e.preventDefault(); const text = $('#msg').value.trim(); if (!text) return; $('#msg').value = ''; if (busy) { if (!team) queued = text; else $('#msg').value = text; return; } send({ text }); };
+    // The bulbul stops talking and reacts as soon as someone types.
+    whileTyping($('#msg'), (m) => { if (!busy) wear(m ? mood(m) : rest); });
+    $('#msg').addEventListener('input', () => sound.stop());
     if ($('#ask')) $('#ask').onclick = () => send({ text: words(team ? 'tmX' : 'q_' + agent) });
     if (team) { $('#mic').hidden = true; $('#say').classList.add('typed'); } if ($('#ring')) $('#ring').onclick = () => x.call(agent);
     $('#back').onclick = gallery;

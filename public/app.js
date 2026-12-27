@@ -5,7 +5,8 @@ import { callCard, coachCard, feltCard, quickCard, recipeCard, reportCard, voice
 import { studio } from '/studio.js';
 import { live } from '/live.js';
 import { teacher } from '/teach.js';
-import { arcade } from '/games.js';
+import { CUP, arcade } from '/games.js';
+import { sayIt } from '/sayit.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = $('#main'), actor = new Actor($('#actor')), flood = $('#flood'), bubble = $('#bubble');
@@ -48,8 +49,8 @@ async function loadReady() { try { const r = await api('ready'); ready = r.ready
 /** Everything outside the main area follows the language too. */
 function frame() {
   document.documentElement.lang = ui() === 'od' ? 'or' : ui();
-  for (const [k, s] of Object.entries({ teach: 'tcN', guess: 'navPlay', agents: 'navAgents', map: 'navResults' })) $(`nav [data-go=${k}] span`).innerHTML = t(s);
-  $('#helpBtn').setAttribute('aria-label', UI[ui()].how);
+  for (const [k, s] of Object.entries({ guess: 'navPlay', say: 'syN', teach: 'tcN', agents: 'navAgents' })) $(`nav [data-go=${k}] span`).innerHTML = t(s);
+  $('#helpBtn').setAttribute('aria-label', UI[ui()].how); $('#topBtn').innerHTML = CUP; $('#topBtn').setAttribute('aria-label', UI[ui()].gmBoard);
   $('#ht').innerHTML = t('how'); $('#steps').innerHTML = ['s1', 's2', 's3', 's4'].map((k) => `<li>${two(k)}</li>`).join(''); $('#who').innerHTML = two('name'); $('#shut').innerHTML = t('ok');
   $('#langBtn').innerHTML = `${GLOBE}<b>${LANGUAGES[lang].name}</b>`; $('#langBtn').setAttribute('aria-label', `Language: ${LANGUAGES[lang].english}. Change language`);
 }
@@ -108,7 +109,10 @@ function burst(colour) {
   if (calm()) return; if (actor.stage) return actor.stage.celebrate(colour); const bits = $('#bits');
   for (let i = 0; i < 26; i++) { const b = document.createElement('i'); b.style.background = i % 3 ? '#fff' : colour; bits.append(b); const a = (i / 26) * 6.283, d = 130 + Math.random() * 150; b.animate([{ transform: `translate(-50%,-50%) rotate(${a}rad) translateY(-40px) scaleY(.3)`, opacity: 1 }, { transform: `translate(-50%,-50%) rotate(${a}rad) translateY(-${d}px) scaleY(${1 + Math.random()})`, opacity: 1, offset: .6 }, { transform: `translate(-50%,-50%) rotate(${a}rad) translateY(-${d + 40}px) scaleY(.2)`, opacity: 0 }], { duration: 900 + Math.random() * 400, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => b.remove(); }
 }
+/** One small count for the owner's dashboard, without a name or an address. */
+const tell = (event) => api('vote', { event, lang, wide: innerWidth > 899, session }).catch(() => { /* never in the player's way */ });
 async function share(text, url, file) {
+  tell('share');
   if (file && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ text: `${text} ${url}`, files: [file] }); } catch { /* closed */ } return; }
   if (navigator.share) { try { await navigator.share({ text, url }); } catch { /* closed */ } return; }
   window.open('https://wa.me/?text=' + encodeURIComponent(`${text} ${url}`), '_blank', 'noopener');
@@ -129,32 +133,44 @@ async function hearGuide() {
 }
 const examples = {}; // one line in five feelings, per language
 const example = async (l) => (examples[l] ||= await api('sample?lang=' + l));
+const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
+/** The first screen is a game: one line, three voices, three faces. It explains itself in the time it takes to tap once. */
 async function home() {
   nav(''); view = home;
-  show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button></div><h1><span>${t('tcH1')}</span> <span>${t('tcH2')}</span></h1><p class="lead">${t('tcL')}</p>
-    <button class="go" id="tch">${t('tcT')}</button><p class="note under">${t('free')}</p>
-    <section class="arc"><h2>${t('gmT')}</h2><div class="agents row">${games.tiles()}</div></section>
-    <ol class="steps">${['step1', 'tcPick', 'tcLearn'].map((k) => `<li>${t(k)}</li>`).join('')}</ol>
-    <section id="try" hidden><h3>${t('tryIt')}</h3><div class="faces" role="group" aria-label="${t('tryIt')}">${FEELINGS.map((e) => `<button data-e="${e}" aria-pressed="false">${face(e)}${feel2(e)}</button>`).join('')}</div><p class="note" id="tryNote">${t('tryNote')}</p></section>
-    <section class="second"><h2><span>${t('head1')}</span> <span>${t('head2')}</span></h2><p>${t('lead')}</p><button class="quiet" id="g">${t('tcG')}</button>
-    ${spoken.includes(ui()) ? `<button class="quiet hearit" id="how"><b></b>${t('guide')}</button>` : ''}<button class="quiet" id="rc">${t('recordToo')}</button></section>
-    <div class="agents duo">${rooms.tiles()}</div>${agents.doors()}
+  show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button></div><h1><span>${t('hmH')}</span> <span>${t('head1')}</span></h1><p class="lead">${t('hmL')}</p>
+    <div id="mini"><button class="go" id="mgo">${PLAY}${t('listen')}</button></div>
+    <section class="arc"><h2>${t('gmT')}</h2><div class="agents row">${games.tiles()}</div><button class="quiet" id="all">${t('gmMore')}</button></section>
+    ${say.card()}
+    <section class="second"><h2><span>${t('tcH1')}</span> <span>${t('tcH2')}</span></h2><p>${t('tcL')}</p><button class="quiet" id="tch">${t('tcT')}</button></section>
     <section class="meet"><h2>${t('agNew')}</h2><div class="agents row">${agents.strip(8)}</div><button class="quiet" id="ag">${t('agAll')}</button></section>
-    <section class="why"><h2>${t('why')}</h2><p>${t('whyText')}</p><p>${t('name')}</p></section>`);
-  $('#pick').onclick = pickLang; if ($('#how')) $('#how').onclick = hearGuide;
-  $('#tch').onclick = lessons.start; $('#g').onclick = startGuess; $('#rc').onclick = act; rooms.open(); agents.open(); games.open(); $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
-  let i = 0; const step = () => { const e = FEELINGS[i % 5]; actor.set(i % 2 ? 'person' : 'bulbul', e, `${i % 2 ? 'A person' : 'A bulbul bird'} looking ${NAMES[e].toLowerCase()}`); paint(e); i++; };
-  step(); if (!calm()) stopHome = setInterval(step, 2300);
-  const here = screen, l = lang; let s;
-  try { s = await example(l); } catch { return; /* the examples are a bonus: the game still opens */ }
-  if (here !== screen || !s.line) return;
-  $('#try').hidden = false; bubble.textContent = s.line.text; bubble.hidden = false;
-  const clips = {};
-  $$('#try [data-e]').forEach((b) => { b.onclick = async () => {
-    const e = b.dataset.e; clearInterval(stopHome); $('#try .faces').classList.add('picked'); $$('#try [data-e]').forEach((x) => x.setAttribute('aria-pressed', x === b));
-    sound.stop(); actor.set('bulbul', e, `The AI voice, acting ${NAMES[e].toLowerCase()}`); paint(e);
-    try { const c = (clips[e] ||= await sound.load(s.clips[e])); if (here !== screen || b.getAttribute('aria-pressed') !== 'true') return; heard.add(s.clips[e]); box.set('heard', [...heard].slice(-80)); speak(b, c); } catch (x) { if (here === screen) fail(x); }
-  }; });
+    <section class="why"><h2>${t('why')}</h2><p>${t('whyText')}</p><p>${t('name')}</p><button class="quiet" id="res">${t('navResults')}</button>${spoken.includes(ui()) ? `<button class="quiet hearit" id="how"><b></b>${t('guide')}</button>` : ''}</section>`);
+  $('#pick').onclick = pickLang; if ($('#how')) $('#how').onclick = hearGuide; $('#res').onclick = () => map(); $('#all').onclick = games.hub;
+  $('#tch').onclick = lessons.start; games.open(); say.openCard(); $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
+  actor.set('bulbul', 'still', 'A bulbul bird, ready to speak'); paint(null); mini();
+}
+/** Three voices with the same words. The bird keeps a straight face until you answer. */
+async function mini() {
+  const here = screen, l = lang, alive = () => here === screen, clips = {}, score = [], mouth = document.createElement('i'); let s = null, busy = false;
+  const order = [...FEELINGS.filter((e) => e !== 'confused')].sort(() => Math.random() - .5).slice(0, 3), load = (e) => (clips[e] ||= sound.load(s.clips[e]).catch((x) => { delete clips[e]; throw x; }));
+  const first = example(l).then((r) => { s = r; if (alive() && r.line) { bubble.textContent = r.line.text; bubble.hidden = false; load(order[0]).catch(() => {}); } return r; }); first.catch(() => { /* asked again on the tap */ });
+  const dots = () => `<span class="minidots" role="img" aria-label="${score.length} / 3">${[0, 1, 2].map((i) => `<i class="${score[i] === undefined ? '' : score[i] ? 'yes' : 'no'}"></i>`).join('')}</span>`;
+  $('#mgo').onclick = async () => { const b = $('#mgo'); if (busy) return; busy = true; b.disabled = true; try { if (!s) { delete examples[l]; s = await (s ? s : first.catch(() => example(l))); } if (!alive()) return; if (!s.line) return games.hub(); await round(0); } catch (e) { if (alive()) { b.disabled = false; fail(e); } } finally { busy = false; } };
+  async function round(i) {
+    const e = order[i], c = await load(e); if (!alive()) return; if (order[i + 1]) load(order[i + 1]).catch(() => {}); heard.add(s.clips[e]); box.set('heard', [...heard].slice(-80));
+    const others = FEELINGS.filter((x) => x !== e && x !== 'confused').sort(() => Math.random() - .5).slice(0, 2), three = [e, ...others].sort((a, b) => FEELINGS.indexOf(a) - FEELINGS.indexOf(b)), hear = () => { actor.set('bulbul', 'still', 'The bulbul speaks with a straight face'); paint(null); speak(mouth, c); };
+    $('#mini').innerHTML = `<div class="minitop"><button class="replay" id="rep" aria-label="${t('again')}">${PLAY}</button><h2 id="mq" aria-live="polite">${t('feelQ')}</h2>${dots()}</div><div class="minifaces">${three.map((x) => `<button data-m="${x}">${face(x)}${feel2(x)}</button>`).join('')}</div>`;
+    hear(); $('#rep').onclick = hear; let done = false;
+    $$('[data-m]').forEach((b) => { b.onclick = () => {
+      if (done) return; done = true; const ok = b.dataset.m === e; score.push(ok); navigator.vibrate?.(ok ? [15, 60, 25] : 30); $$('[data-m]').forEach((o) => { o.classList.add(o.dataset.m === e ? 'yes' : o === b ? 'no' : 'dim'); });
+      const q = $('#mq'); q.innerHTML = ok ? t('hmY') : `${t('hmA')}: ${feel(e)}`; q.classList.toggle('won', ok); $('.minidots').outerHTML = dots(); $('#rep').onclick = null;
+      actor.set('bulbul', e, `The bulbul looks ${NAMES[e].toLowerCase()}`); paint(e); speak(mouth, c); if (ok) burst(COLOURS[e]);
+      const len = Math.max(1700, Math.min(3600, c.env.length * 20 + 500)); setTimeout(() => { if (alive()) (i < 2 ? round(i + 1) : end()); }, len);
+    }; });
+  }
+  function end() {
+    const n = score.filter(Boolean).length; tell('mini'); sound.stop(); actor.set('bulbul', n > 1 ? 'happy' : 'confused', 'The bulbul'); paint(n > 1 ? 'happy' : 'confused'); if (n === 3) burst(COLOURS.happy);
+    $('#mini').innerHTML = `<div class="minitop"><h2>${t('hmS').replace('{n}', n)}</h2>${dots()}</div><button class="go" id="mp">${t('hmG')}</button>`; $('#mp').onclick = games.hub;
+  }
 }
 /** Plays a clip and moves the character with it, without a player bar. */
 function speak(key, clip) { sound.stop(); sound.button = key; sound.audio.src = clip.url; sound.audio.onended = () => sound.stop(); actor.level = () => (sound.button === key ? clip.env[Math.floor(sound.audio.currentTime / .02)] || 0 : 0); sound.audio.play().catch(() => sound.stop()); }
@@ -343,7 +359,9 @@ async function about(english) {
   const p = (k) => `<p>${esc(own[k] || ABOUT[k])}</p>`;
   show(`<h1>How it works</h1>${own.a1 ? '<p class="note">Translated by Sarvam Translate. <button class="link" id="en">Read in English</button></p>' : ''}${p('a1')}${p('a2')}${p('a3')}
     <h3>Your voice and privacy</h3>${p('a4')}${p('a5')}
+    <p>We count visits, games started and shares, to see what people enjoy. Visitors are counted with a method that keeps a rough number and no list, so nobody can be looked up. A nickname for the leaderboard is optional.</p>
     <h3>Teach the Bulbul</h3><p>The bulbul says one line three ways: only the words, with the feeling asked for, and with a new speed and pitch as well. You hear them without names, in random order. We count one pick for each person and feeling. A way becomes the recipe after 10 picks, if it is clearly ahead of a lucky one in three. The agents on this site then speak that feeling in that way. <a href="/api/data?recipes=1">The recipe book is open data.</a></p>
+    <h3>Say it with feeling</h3><p>You type a line in <a href="#say">Say it</a>. <b>Prism</b> checks it and picks the feeling, <b>Mayura</b> carries it into the language you choose, and <b>Sarvam’s latest TTS model</b> says it, in the way that people taught it. While you type, a small word list on your own phone moves the bird’s face. Your line is not stored.</p>
     <h3>The games</h3><p>In the <a href="#games">games</a>, the feeling in the AI voice is the only clue. The scoreboard starts again every day at midnight in India. It shows your nickname only if you write one, <b>Prism</b> checks it first, and we delete it after a week. In Mango Heist we also count how long it took you to stop after the voice turned angry, with your language and without your name. The results page shows the middle value of the good stops for each language. In the Daily Challenge we count which feeling you named for each voice, also without your name. In Cheer Up, <b>Dictate</b> writes down what you say, <b>Prism</b> checks it, <b>Sarvam 105B</b> plays the bulbul and decides its mood, and <b>Sarvam’s latest TTS model</b> says the answer. Your messages are not stored.</p>
     <h3>What each Sarvam tool does</h3><p><b>Sarvam’s latest TTS model</b> is the AI voice, and acts each line in five feelings. <b>Saaras</b> hears what a player recorded. <b>Prism</b> checks that the player said the given line, and rejects lines whose words already give the feeling away. <b>Sarvam Translate</b> writes this page in ten languages and turns every line back into English, so we can check it. <b>Sarvam 105B</b> explains the results, using only the numbers we counted. <b>Content Studio</b> dubbed the spoken guide into ten languages.</p>
     <p>In the Agent Factory, <b>Dictate</b> writes down what you say, <b>Document AI</b> reads a page you photograph, <b>Prism</b> checks each message for anything that needs care, and <b>Sarvam 105B</b> writes the reply and its feeling. For facts and quizzes, a second model from <b>Token Factory</b> checks the answer. Then <b>Sarvam’s latest TTS model</b> says it. Your messages and photos are not stored. A reply is kept for half an hour so that it can be voiced and rated.</p>
@@ -361,12 +379,17 @@ const lessons = teacher({ $, $$, esc, t, two, show, nav, api, actor, paint, soun
   lang: () => lang, screen: () => screen, view: (f) => { view = f; }, results: (l) => map(l), play: () => startGuess() });
 games = arcade({ $, $$, esc, t, show, nav, api, sound, session, box, fail, feel, burst, calm, ui, setLang,
   lang: () => lang, screen: () => screen, view: (f) => { view = f; }, guess: () => startGuess(), battle: () => rooms.battle(), toWav, base64, notice: (k) => linkNumbers(two('n_' + k)) });
-$$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ teach: lessons.start, guess: games.hub, agents: agents.gallery, map: () => map() })[b.dataset.go](); }; });
-const byHash = () => ({ '#about': about, '#agents': agents.gallery, '#games': games.hub, '#battle': () => rooms.battle(), '#coach': () => rooms.coach(), '#team': () => agents.talk('team'), '#call': document.body.classList.contains('nocalls') ? agents.gallery : () => phone.call() })[location.hash] || agents.fromLink(location.hash) || rooms.fromLink(location.hash) || lessons.fromLink(location.hash) || games.fromLink(location.hash);
+const say = sayIt({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, playBtn, session, fail, burst, share, envelope, calm, ui, feel, feel2, linkNumbers, coach: () => rooms.coach(),
+  lang: () => lang, screen: () => screen, view: (f) => { view = f; } });
+$$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ teach: lessons.start, guess: games.hub, agents: agents.gallery, say: () => say.screen() })[b.dataset.go](); }; });
+const byHash = () => ({ '#about': about, '#agents': agents.gallery, '#games': games.hub, '#results': () => map(), '#leaders': games.best, '#battle': () => rooms.battle(), '#coach': () => rooms.coach(), '#team': () => agents.talk('team'), '#call': document.body.classList.contains('nocalls') ? agents.gallery : () => phone.call() })[location.hash] || agents.fromLink(location.hash) || rooms.fromLink(location.hash) || lessons.fromLink(location.hash) || games.fromLink(location.hash) || say.fromLink(location.hash);
 $('#show').onclick = () => { actor.poke(); navigator.vibrate?.(12); };
 setTimeout(() => enter3d(actor, $('#show'), agents.repaint), 350);
 addEventListener('hashchange', () => (byHash() ? byHash()() : home()));
-$('#langBtn').onclick = pickLang; $('#langShut').onclick = () => $('#langBox').close(); $('#langBox').onclick = (e) => { if (e.target.id === 'langBox') e.target.close(); };
+$('#topBtn').onclick = () => { if (location.hash) history.replaceState(null, '', '/'); games.best(); }; $('#langBtn').onclick = pickLang; $('#langShut').onclick = () => $('#langBox').close(); $('#langBox').onclick = (e) => { if (e.target.id === 'langBox') e.target.close(); };
 $('#shut').onclick = () => $('#help').close(); $('#helpBtn').onclick = () => { $('#help').showModal(); $('#shut').focus(); }; $('#help').onclick = (e) => { if (e.target.id === 'help') e.target.close(); };
 const phone = live({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, session, fail, burst, share, ui, feel, feel2, picker, setLang, NAMES, lang: () => lang, screen: () => screen, view: (f) => { view = f; } });
-loadReady().then(() => { frame(); if (screen === 0) (byHash() || (challenge ? startGuess : home))(); });
+addEventListener('appinstalled', () => tell('install'));
+loadReady().then(() => { frame(); tell('open'); if (screen === 0) (byHash() || (challenge ? startGuess : home))(); });
+// Installed like an app, and kept working on weak internet. Not on a developer's own computer, where files change all the time.
+if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((e) => console.warn(e.message)));
