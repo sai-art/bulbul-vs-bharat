@@ -7,6 +7,7 @@ import { canCall } from '../lib/live.js';
 import { EMOTIONS, LANGS } from '../lib/config.js';
 import { Stop, handler, limit } from '../lib/http.js';
 import { many, one } from '../lib/store.js';
+import { growArcade } from '../lib/arcade.js';
 import { growLessons } from '../lib/teach.js';
 
 export default handler('GET', async (req, res) => {
@@ -15,6 +16,8 @@ export default handler('GET', async (req, res) => {
   if (req.query?.guide) { await limit(req, 'guide', 60); return growGuide(); }
   // With ?checkup=1 it tests a few more AI clips. The list is fixed and each clip is tested once. Results are in /api/stats.
   if (req.query?.checkup) { await limit(req, 'checkup', 120); return growCheckup(); }
+  // With ?games=1 it makes a few more lines for the Games section, from a fixed list.
+  if (req.query?.games) { await limit(req, 'lessons', 120); return growArcade(); }
   // With ?teach=1 it makes a few more voices for Teach the Bulbul. The list is fixed and each is made once.
   if (req.query?.teach) { await limit(req, 'lessons', 120); return growLessons(); }
   // With ?words=te it returns the "How it works" text, written in that language by Sarvam Translate during setup.

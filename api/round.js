@@ -2,6 +2,7 @@ import { LANGS, lineById } from '../lib/config.js';
 import { getClip, nextClip } from '../lib/game.js';
 import { Stop, handler, limit, sessionOf } from '../lib/http.js';
 import { many } from '../lib/store.js';
+import { deal } from '../lib/arcade.js';
 import { lesson } from '../lib/teach.js';
 
 export default handler('GET', async (req) => {
@@ -15,6 +16,8 @@ export default handler('GET', async (req) => {
     if (!next) throw new Stop(404, 'The bulbul is still practising in this language. Choose another one.');
     return next;
   }
+  // With ?game=heist it starts a run in the Games section.
+  if (req.query.game) return deal(String(req.query.game), lang);
   let clip = null;
   if (/^[a-f0-9]{16}$/.test(asked || '')) {
     const [voted] = await many([['SMEMBERS', `voted:${asked}`]]);
