@@ -31,9 +31,9 @@ export function arcade(x) {
   const teams = (list) => { if (!list?.length) return ''; const top = Math.max(1, ...list.map(([, n]) => n)); return `<section class="card"><h2>${t('gmTeams')}</h2><ol class="teams">${list.slice(0, 6).map(([l, n]) => `<li${l === x.lang() ? ' class="mine"' : ''}><i style="width:${Math.max(8, (100 * n) / top)}%"></i><b>${LANGUAGES[l]?.name || esc(l)}</b><span>${n}</span></li>`).join('')}</ol></section>`; };
 
   // ---- voices, played with exact timing and direction
-  const raw = {};
+  let raw = {}, line = new AbortController(); // every download of one game. Leaving the game cancels what has not arrived.
   /** Fetches a voice early. It is turned into sound later, because a browser allows sound only after a tap. */
-  const early = (id) => (raw[id] ||= fetch('/api/audio?id=' + id).then((r) => { if (!r.ok) throw new Error('This voice could not be loaded. Try again.'); return r.arrayBuffer(); }).catch((e) => { delete raw[id]; throw e; }));
+  const early = (id, bag = raw) => (bag[id] ||= fetch('/api/audio?id=' + id, { signal: line.signal }).then((r) => { if (!r.ok) throw new Error('This voice could not be loaded. Try again.'); return r.arrayBuffer(); }).catch((e) => { delete bag[id]; throw e; }));
   async function decode(id) { const b = await early(id); delete raw[id]; return shaped(id, await ear.decodeAudioData(b)); }
   /** Deals the voices while the player still reads the rules. The first voice of every feeling comes first. */
   const prepare = (id) => {
@@ -69,7 +69,7 @@ export function arcade(x) {
       const b = $('#st'); b.disabled = true; b.textContent = words('loading'); $('.msg')?.remove(); sound.stop();
       try {
         ear ||= new (window.AudioContext || window.webkitAudioContext)(); await ear.resume(); loadFx([...CORE, ...GAMES[id].fx]); const [mod, d] = await Promise.all([import(`/game-${id}.js`), ready.catch(() => prepare(id))]);
-        const get = async (v) => { try { return (kept[v] ||= await decode(v)); } catch (e) { console.error(e.message); return null; } };
+        const get = async (v) => { try { return (kept[v] ||= await decode(v)); } catch (e) { if (e.name !== 'AbortError') console.error(e.message); return null; } };
         // One voice of each feeling is enough to begin. The others join while the player practises and plays.
         const voices = Object.fromEntries(await Promise.all(Object.entries(d.voices).map(async ([e, ids]) => { const list = [], all = ids.map((v) => get(v).then((c) => { if (c) list.push(c); return c || Promise.reject(new Error('missing')); })); const rest = Promise.allSettled(all); await Promise.any(all).catch(() => rest); return [e, list]; }))), say2 = Object.fromEntries(await Promise.all(Object.entries(d.say).map(async ([k, v]) => [k, v && await get(v)])));
         if (!alive()) return; await practise(id, voices, d.names ? Object.fromEntries(d.names.map((e, i) => [e, [say2[`q${i}`]].filter(Boolean)])) : null, alive); if (!alive()) return;
@@ -157,5 +157,5 @@ export function arcade(x) {
   }
   /** Opens a link that was sent to a friend: #play=heist.te */
   function fromLink(hash) { const m = /^#play=([a-z]+)(?:\.([a-z]+))?$/.exec(hash || ''); if (!m || !GAMES[m[1]]) return null; return () => { if (m[2] && Object.hasOwn(LANGUAGES, m[2])) x.setLang(m[2]); return play(m[1]); }; }
-  return { hub, play, tiles: () => ['daily', ...rest()].slice(0, 7).map(tile).join(''), open: openTiles, fromLink, leave: () => { stopGame?.(); stopGame = null; } };
+  return { hub, play, tiles: () => ['daily', ...rest()].slice(0, 7).map(tile).join(''), open: openTiles, fromLink, leave: () => { line.abort(); line = new AbortController(); raw = {}; stopGame?.(); stopGame = null; } };
 }
