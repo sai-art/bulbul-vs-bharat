@@ -1,6 +1,6 @@
 # Bulbul vs Bharat
 
-**AI says the words. You teach the feeling.** People in India hear an AI voice say one line three ways and pick the one that feels right. Their picks become an open recipe book for how AI should sound happy, sad, angry, scared or confused in 10 Indian languages and English.
+**Hear the voice. Guess the feeling.** A free listening game for India. The words stay the same, and only the feeling in the voice changes. Then the players teach the AI: people hear an AI voice say one line three ways and pick the one that feels right. Their picks become an open recipe book for how AI should sound happy, sad, angry, scared or confused in 10 Indian languages and English.
 
 AI voices are usually scored by machines: was the word right, was the clip loud enough, how fast was it. None of that says whether a listener felt anything. Bulbul vs Bharat asks people, and then uses their answer: when enough people agree on a recipe, the voice agents on this site start to speak that way.
 
@@ -8,22 +8,27 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 
 **[Play it](https://bulbul-vs-bharat.vercel.app)** (free, no sign-up) or **[watch the demo](https://youtu.be/reAUWBGVyBI)**
 
-[![The home page: a bulbul bird, five faces to tap, and the words AI says the words. You teach the feeling.](public/demo/share.png)](https://bulbul-vs-bharat.vercel.app)
+[![The first screen: a 3D bulbul bird, the question Which feeling do you hear, three faces to tap, and the games.](public/demo/share.png)](https://bulbul-vs-bharat.vercel.app)
 
 ## Try it in one minute
 
 1. Open https://bulbul-vs-bharat.vercel.app. It opens in your phone's language if the game has it, otherwise in English. **Change language** is at the top.
-2. Tap the five faces. The AI says the same words in five feelings.
+2. Tap **Tap to listen** and pick a face. Three voices, the same words, about twenty seconds.
 3. Tap **Teach the bulbul**. Hear three voices, pick the one that fits the feeling, and see what other people picked. Five feelings, about two minutes.
 4. Tap **Play** and open **[Mango Heist](https://bulbul-vs-bharat.vercel.app/#play=heist)**. Run while the gardener sounds happy. Stop when his voice turns angry. **Guess the feeling** is on the same page.
 5. Open the **[Acting Battle](https://bulbul-vs-bharat.vercel.app/#battle)**: say one line happy, then sad, and see whose voice moves more, yours or the AI's.
 6. Open the **[Feeling Coach](https://bulbul-vs-bharat.vercel.app/#coach)**: type any line, hear it three ways without labels, and pick the best.
 7. Open the **[Agent Team](https://bulbul-vs-bharat.vercel.app/#team)** and give it a party to plan.
-8. Tap **Agents**, talk to one, and say if its voice suits the job. Give the Cook a photo of a recipe and ask about it.
+8. Open **[Say it with feeling](https://bulbul-vs-bharat.vercel.app/#say)**. Type "I love you", pick a language, and hear it.
+9. Tap **Agents**, talk to one, and say if its voice suits the job. Give the Cook a photo of a recipe and ask about it.
 
 | Guess the feeling | See the answer | Act a line yourself |
 | --- | --- | --- |
 | <img src="public/demo/guess.png" width="230" alt="A hidden speaker and five faces to choose from"> | <img src="public/demo/reveal.png" width="230" alt="The answer: the feeling was angry and the speaker was AI"> | <img src="public/demo/act.png" width="230" alt="A line to say with a sad feeling, and a Start recording button"> |
+
+## Say it with feeling
+
+Type any line, in any language, and pick the language to hear it in. **Prism** checks the line and picks the feeling that fits, **Mayura** carries it into everyday words of that language, and **Sarvam's latest TTS model** says it, in the way that people taught it in Teach the Bulbul. You can change the feeling, send the line on WhatsApp or make a video of the bird saying it. While you type, the bird already reacts: a small word list on the phone ([`public/react.js`](public/react.js)) moves its face, and the older voice stops. The line is not stored. Code: `say` in [`api/agent.js`](api/agent.js) and [`public/sayit.js`](public/sayit.js).
 
 ## Teach the Bulbul
 
@@ -66,13 +71,14 @@ Ten small 3D games in which **the feeling in the AI voice is the only clue**. Re
 - **They feed the recipe book.** A player who loses the last life can win one back, once in each run, by teaching the bulbul one feeling.
 - **Scores are kept fair on the server.** Each run gives one score, and a score that is too high for the time played is refused. The daily board starts again at midnight in India. It is a board for fun: someone who changes the page's code can still cheat a little.
 - **Language teams.** Every run adds points for the language it was played in.
-- **Prism** checks a nickname before anyone sees it.
+- **A name before you play.** The start screen offers a nickname. It is optional, and **Prism** checks it before anyone sees it. The cup at the top opens [today's leaderboard](https://bulbul-vs-bharat.vercel.app/#leaders) for every game.
+- **More feedback, more changes.** Later the same day people said that the first screen did not explain the game, and that the wish maker talked about the New Year when they typed "I love you". The first screen is now a game, and every agent answers the newest message first.
 - Code: [`lib/arcade.js`](lib/arcade.js) for voices, scores and boards, [`public/games.js`](public/games.js) for the shell, [`public/world.js`](public/world.js) for the 3D world, and one `public/game-*.js` file for each game. The 3D models are drawn in code. The voices are the clue, so places and effects stay quiet while someone speaks. The sound is played with the Web Audio API, so its timing and direction are exact.
 - Links open one game in one language: `/#play=cricket.hi`.
 
 ## What it does
 
-1. **Try.** On the home page, tap a face and hear the AI say the same words with that feeling.
+1. **Try.** The first screen is already the game: three voices with the same words, three faces to choose from.
 2. **Play.** Hear a voice. Pick the feeling, then say who spoke: a real person or AI. One question at a time, in the player's own language.
 3. **Rate.** Before the answer is shown, two quick taps: one rating (natural, clear, or well stressed, in rotation) and how sure the player is. Both can be skipped.
 4. **Say what gave it away.** After an AI voice, players tick the reasons: robotic sound, feeling not convincing, odd pauses, odd pronunciation, stress on the wrong word, too perfect, or something else.
@@ -163,7 +169,8 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 | Document AI | Reads a photo of a page, so an agent can answer from it | `readPage` | Visitors would have to type the page |
 | Token Factory (`gemma4`) | A second, separate model checks facts and quizzes before they are shown | `secondCheck` | One model would mark its own work |
 | Content Studio dubbing | One host voice explains the game in ten Indian languages. Recorded once, dubbed once, then kept | `startDub`, `dubResults` | New players who cannot read would get no help |
-| Sarvam Prism | Checks that the right line was said, and rejects lines whose words give the feeling away. Checks every message to an agent and every nickname | `saidTheLine`, `wordsGiveAway`, `guard`, `niceName` | We would measure the words, not the voice |
+| Sarvam Prism | Checks that the right line was said, and rejects lines whose words give the feeling away. Checks every message to an agent and every nickname. Picks the feeling for a line you type | `saidTheLine`, `wordsGiveAway`, `guard`, `niceName`, `feelingOf` | We would measure the words, not the voice |
+| Mayura | Carries a line you type into the language you choose, in everyday words | `carry` | You could hear only the language you type |
 | Sarvam Translate | Writes the "How it works" page in ten languages, and turns each line back into English as a check | `translate` | We could not check lines we do not read |
 | Sarvam 105B | Writes the agents' replies. Explains the results using only numbers we counted | `converse`, `writeReport` | No agents, and results would be charts alone |
 
@@ -189,6 +196,18 @@ flowchart LR
   D --> M[Results: people and AI, by feeling and language] --> W[Sarvam 105B: written report]
   M -->|AI is behind| RM[Rematch: two new versions] --> D
 ```
+
+## Built to grow
+
+- **The games do not call AI while people play.** Every voice in the ten 3D games except Cheer Up is made once, checked, and then served from the edge of the network, so one more player costs almost nothing.
+- **Weak internet.** The site can be installed like an app. A service worker ([`public/sw.js`](public/sw.js)) keeps fonts, sounds, 3D code and voices that were already played on the phone. Pages always come fresh when there is a network. Recordings of people are never kept.
+- **Slow phones** get lighter 3D first and flat drawings if that is still too slow.
+- **Shared addresses.** Thousands of phones can share one address of a mobile company, so requests that cost no credits have a high limit. Requests that do cost credits also have a limit for the whole day.
+- **What it would need for a hundred million people.** This version runs on free plans, which would stop long before that. It would need a paid database and hosting plan, voices as compressed audio files on a CDN, scores in one sorted set for each region, and a budget for the live voices. We have not load-tested it at that size.
+
+## The owner's dashboard
+
+`/admin.html` opens with the admin code. It shows people here now, visitors, new visitors, games started and finished, languages, hours, phones and laptops, shares, installs, today's best players and how much of the free day is used, and it can pause the agents. Visitors are counted with HyperLogLog, which gives a close estimate and keeps no list of people. Code: [`lib/metrics.js`](lib/metrics.js).
 
 ## Hear how to play
 
@@ -240,7 +259,7 @@ In Bengali, players also hear professional actors from [SUBESCO](https://doi.org
 
 ## Privacy
 
-A nickname on the daily scoreboard is optional and is deleted after a week. The board is kept for two days. The scoreboard stores a scrambled form of the visitor's random number, not the number itself. Players confirm that they are 18 or older and agree before sending a recording. Recordings are stored without names, sent to Sarvam to check the words, and can be deleted by the person who made them. What visitors say or photograph for an agent goes to Sarvam for an answer and is not stored by us. A scrambled network address is kept for one hour to stop abuse.
+We count visits, languages, games and shares. Visitors are counted with a method that keeps no list of them. A nickname on the daily scoreboard is optional and is deleted after a week. The board is kept for two days. The scoreboard stores a scrambled form of the visitor's random number, not the number itself. Players confirm that they are 18 or older and agree before sending a recording. Recordings are stored without names, sent to Sarvam to check the words, and can be deleted by the person who made them. What visitors say or photograph for an agent goes to Sarvam for an answer and is not stored by us. A scrambled network address is kept for one hour to stop abuse.
 
 ## Run your own
 
