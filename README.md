@@ -44,19 +44,30 @@ Finding out that a voice is weak is only half of the work. This part finds the f
 
 ## Games you play by ear
 
-Four small 3D games in which **the feeling in the AI voice is the only clue**. Reading the words does not help.
+Ten small 3D games in which **the feeling in the AI voice is the only clue**. Reading the words does not help.
 
-| Mango Heist | Gully Cricket | Who Took the Laddu? | Blindfold |
-| --- | --- | --- | --- |
-| <img src="public/games/heist.jpg" width="200" alt="A bulbul runs up a garden path towards a mango tree while a gardener stands with his back turned"> | <img src="public/games/cricket.jpg" width="200" alt="A bulbul with a bat waits for a red ball in a narrow lane"> | <img src="public/games/laddu.jpg" width="200" alt="Three birds behind a plate of laddus. The one in front holds a laddu"> | <img src="public/games/dark.jpg" width="200" alt="A bulbul found in a dark garden"> |
-| Run while the gardener sounds happy. Freeze when he turns angry. | Before each ball the bowler speaks. Angry is fast, happy is medium, sad is slow. | Every bird says the same sentence. One of them is scared. | Turn until the happy voice is loudest. Later an angry voice tries to trick you. |
+| Game | What you do | |
+| --- | --- | --- |
+| **[Daily Challenge](https://bulbul-vs-bharat.vercel.app/#play=daily)** | Ten voices, seven seconds each, the same for everyone that day. Name the feeling. | <img src="public/games/daily.jpg" width="150" alt="A bulbul on a stage with coloured lamps"> |
+| **[Mango Heist](https://bulbul-vs-bharat.vercel.app/#play=heist)** | Run while the gardener sounds happy. Freeze when he turns angry. | <img src="public/games/heist.jpg" width="150" alt="A bulbul runs up a garden path towards a mango tree while a gardener stands with his back turned"> |
+| **[Auto Rush](https://bulbul-vs-bharat.vercel.app/#play=auto)** | Two birds on the roof each watch one side of the road. A happy voice means that side is clear, a scared one means it is blocked. | <img src="public/games/auto.jpg" width="150" alt="A green and yellow auto on a dusty street with two birds on its roof"> |
+| **[Gully Cricket](https://bulbul-vs-bharat.vercel.app/#play=cricket)** | Before each ball the bowler speaks. Angry is fast, happy is medium, sad is slow. | <img src="public/games/cricket.jpg" width="150" alt="A bulbul with a bat waits for a red ball in a narrow lane"> |
+| **[Chai Stall](https://bulbul-vs-bharat.vercel.app/#play=chai)** | Everyone orders the same tea from behind a newspaper. Serve the angry ones first, before they leave. | <img src="public/games/chai.jpg" width="150" alt="Customers behind newspapers at a tea stall"> |
+| **[Kite Fight](https://bulbul-vs-bharat.vercel.app/#play=kite)** | Clouds hide the rival kites. A happy voice says fly high, a scared one says fly low. | <img src="public/games/kite.jpg" width="150" alt="A red and yellow kite over the roofs of an old town"> |
+| **[Who Took the Laddu?](https://bulbul-vs-bharat.vercel.app/#play=laddu)** | Every bird says the same sentence. One of them is scared. | <img src="public/games/laddu.jpg" width="150" alt="Three birds behind a plate of laddus. The one in front holds a laddu"> |
+| **[Feeling Echo](https://bulbul-vs-bharat.vercel.app/#play=echo)** | Hear a row of feelings, then tap them in the same order. The row grows. | <img src="public/games/echo.jpg" width="150" alt="A bulbul on a round stage between coloured lamps"> |
+| **[Cheer Up](https://bulbul-vs-bharat.vercel.app/#play=cheer)** | The bulbul sits in the rain with a small worry. Type or say five messages to make it smile. | <img src="public/games/cheer.jpg" width="150" alt="A bulbul on a park bench"> |
+| **[Blindfold](https://bulbul-vs-bharat.vercel.app/#play=dark)** | Turn until the happy voice is loudest. Later an angry voice tries to trick you. | <img src="public/games/dark.jpg" width="150" alt="A bulbul found in a dark garden"> |
 
-- **They measure something.** Mango Heist counts the time from the first angry sound until the player stops. The results page shows the middle value for a language after 10 times. It includes the time a finger needs to move, so it compares languages and voices, not reflexes.
+- **Players changed this version.** On 27 December the first players told us that lines repeated, that one screen had two rows of the same numbers, that the clock bar was a mystery, that voices overlapped in the cricket game, and that a score could not be shared early. Each language now has ten more sentences in several feelings, some in a second AI voice. The screens have labels, a pause button and a sound check before the first run, and one voice stops before the next one speaks.
+- **The picks choose the voices.** The new sad and scared lines use a new speed and pitch, and the new happy and angry ones only ask for the feeling. For sad, scared and angry that is the style English players picked in Teach the Bulbul.
+- **Cheer Up uses four Sarvam tools in one game.** Dictate writes down what you say, Prism checks it, Sarvam 105B plays the bulbul and decides its mood, and Sarvam's latest TTS model says the answer in that feeling.
+- **They measure something.** Mango Heist counts the time from the first angry sound until the player stops. The results page shows the middle value of the good stops for a language after 10 times, and how many players were too late. It includes the time a finger needs to move, so it compares languages and voices, not reflexes. The Daily Challenge counts how often each feeling is named right in seven seconds, and what it is mistaken for.
 - **They feed the recipe book.** A player who loses the last life can win one back, once in each run, by teaching the bulbul one feeling.
 - **Scores are kept fair on the server.** Each run gives one score, and a score that is too high for the time played is refused. The daily board starts again at midnight in India. It is a board for fun: someone who changes the page's code can still cheat a little.
 - **Language teams.** Every run adds points for the language it was played in.
 - **Prism** checks a nickname before anyone sees it.
-- Code: [`lib/arcade.js`](lib/arcade.js) for voices, scores and boards, [`public/games.js`](public/games.js) for the shell, [`public/world.js`](public/world.js) for the 3D world, and one `public/game-*.js` file for each game. The 3D models are drawn in code. The sound is played with the Web Audio API, so its timing and direction are exact.
+- Code: [`lib/arcade.js`](lib/arcade.js) for voices, scores and boards, [`public/games.js`](public/games.js) for the shell, [`public/world.js`](public/world.js) for the 3D world, and one `public/game-*.js` file for each game. The 3D models are drawn in code. The voices are the clue, so places and effects stay quiet while someone speaks. The sound is played with the Web Audio API, so its timing and direction are exact.
 - Links open one game in one language: `/#play=cricket.hi`.
 
 ## What it does
@@ -145,7 +156,7 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 
 | Product | Its job here | Code | Without it |
 | --- | --- | --- | --- |
-| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents, is the only clue in the four 3D games, and says a visitor's line three ways in the Feeling Coach | `perform`, `speakReply`, `coachTake` | No AI player |
+| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents, is the clue in the ten 3D games, and says a visitor's line three ways in the Feeling Coach | `perform`, `speakReply`, `coachTake` | No AI player |
 | Saaras v4 | Hears what a player recorded, writes down every AI clip for the voice check-up, and checks that each dubbed guide is in the right language | `hear` | Anyone could publish any audio |
 | Dictate | Turns speech to an agent into clean text | `dictate` | Agents would answer half-finished sentences |
 | Voice Agents | Runs the live calls: listens, answers and speaks | `ticket` in [`lib/live.js`](lib/live.js), [`public/live.js`](public/live.js) | There would be no live call |
@@ -243,4 +254,4 @@ A nickname on the daily scoreboard is optional and is deleted after a week. The 
 
 ## Credits
 
-Human baseline: SUBESCO by Sadia Sultana, M. Shahidur Rahman, M. Reza Selim and M. Zafar Iqbal, CC BY 4.0. Code written with AI assistance (Claude). 3D drawing: [three.js](https://threejs.org), MIT licence, in `public/vendor`. The 3D characters are our own, built from simple shapes in `public/stage3d.js`. Typeface: Anek by Ek Type, SIL Open Font License.
+Human baseline: SUBESCO by Sadia Sultana, M. Shahidur Rahman, M. Reza Selim and M. Zafar Iqbal, CC BY 4.0. Code written with AI assistance (Claude). 3D drawing: [three.js](https://threejs.org), MIT licence, in `public/vendor`. The 3D characters are our own, built from simple shapes in `public/stage3d.js`. Typeface: Anek by Ek Type, SIL Open Font License. Sound effects: CC0, by [Kenney](https://kenney.nl) and by authors on OpenGameArt and Freesound, through [game-sfx](https://github.com/ChrisWu132/game-sfx). See `public/sfx/LICENSE.txt`.
