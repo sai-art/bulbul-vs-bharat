@@ -31,9 +31,14 @@ export function arcade(x) {
   const teams = (list) => { if (!list?.length) return ''; const top = Math.max(1, ...list.map(([, n]) => n)); return `<section class="card"><h2>${t('gmTeams')}</h2><ol class="teams">${list.slice(0, 6).map(([l, n]) => `<li${l === x.lang() ? ' class="mine"' : ''}><i style="width:${Math.max(8, (100 * n) / top)}%"></i><b>${LANGUAGES[l]?.name || esc(l)}</b><span>${n}</span></li>`).join('')}</ol></section>`; };
 
   // ---- voices, played with exact timing and direction
-  async function decode(id) {
-    const r = await fetch('/api/audio?id=' + id); if (!r.ok) throw new Error('This voice could not be loaded. Try again.'); return shaped(id, await ear.decodeAudioData(await r.arrayBuffer()));
-  }
+  const raw = {};
+  /** Fetches a voice early. It is turned into sound later, because a browser allows sound only after a tap. */
+  const early = (id) => (raw[id] ||= fetch('/api/audio?id=' + id).then((r) => { if (!r.ok) throw new Error('This voice could not be loaded. Try again.'); return r.arrayBuffer(); }).catch((e) => { delete raw[id]; throw e; }));
+  async function decode(id) { const b = await early(id); delete raw[id]; return shaped(id, await ear.decodeAudioData(b)); }
+  /** Deals the voices while the player still reads the rules. The first voice of every feeling comes first. */
+  const prepare = (id) => {
+    const p = api('round?' + new URLSearchParams({ game: id, lang: x.lang(), session })).then((d) => { const sets = Object.values(d.voices), most = Math.max(0, ...sets.map((v) => v.length)); for (let i = 0; i < most; i++) for (const v of sets) if (v[i] && !kept[v[i]]) early(v[i]).catch(() => {}); Object.values(d.say).forEach((v) => v && !kept[v] && early(v).catch(() => {})); return d; }); p.catch(() => {}); return p;
+  };
   function shaped(id, buf) {
     const d = buf.getChannelData(0), step = Math.round(buf.sampleRate / 50), env = [];
     for (let i = 0; i + step <= d.length; i += step) { let s = 0; for (let j = 0; j < step; j++) s += d[i + j] * d[i + j]; env.push(Math.sqrt(s / step)); }
@@ -59,16 +64,17 @@ export function arcade(x) {
     if (!GAMES[id]) return hub(); x.nav('guess'); x.view(() => play(id));
     show(`<div class="arcade${GAMES[id].nolives ? ' nolives' : ''}" data-g="${id}"><canvas aria-hidden="true"></canvas><div class="hud"><div class="lives" id="lives" role="img"></div><b id="toast" aria-live="assertive"></b><div class="points"><span class="sr">${t('gmScore')}</span><b id="pts">0</b></div></div><button id="quit" aria-label="${t('gmPause')}"><i></i><i></i></button><div id="pad"></div>
       <div class="cover" id="cover" style="background-image:url(/games/${id}.jpg)"><div><h1>${t(GAMES[id].n)}</h1><p>${t(GAMES[id].d)}</p><p class="note">${GAMES[id].clock ? `${t('gmTime')} ` : ''}${t('gmSound')}</p><button class="go" id="st">${t('gmStart')}</button><button class="quiet" id="bk">${t('gmMore')}</button></div></div></div>`, false);
-    document.body.classList.add('gaming'); const here = x.screen(), alive = () => here === x.screen(); $('#bk').onclick = hub; $('#quit').hidden = true; $('#main').focus({ preventScroll: true });
+    document.body.classList.add('gaming'); const here = x.screen(), alive = () => here === x.screen(); let ready = prepare(id); $('#bk').onclick = hub; $('#quit').hidden = true; $('#main').focus({ preventScroll: true });
     $('#st').onclick = async () => {
       const b = $('#st'); b.disabled = true; b.textContent = words('loading'); $('.msg')?.remove(); sound.stop();
       try {
-        ear ||= new (window.AudioContext || window.webkitAudioContext)(); await ear.resume(); loadFx([...CORE, ...GAMES[id].fx]); const [mod, d] = await Promise.all([import(`/game-${id}.js`), api('round?' + new URLSearchParams({ game: id, lang: x.lang(), session }))]);
+        ear ||= new (window.AudioContext || window.webkitAudioContext)(); await ear.resume(); loadFx([...CORE, ...GAMES[id].fx]); const [mod, d] = await Promise.all([import(`/game-${id}.js`), ready.catch(() => prepare(id))]);
         const get = async (v) => { try { return (kept[v] ||= await decode(v)); } catch (e) { console.error(e.message); return null; } };
-        const voices = Object.fromEntries(await Promise.all(Object.entries(d.voices).map(async ([e, ids]) => [e, (await Promise.all(ids.map(get))).filter(Boolean)]))), say2 = Object.fromEntries(await Promise.all(Object.entries(d.say).map(async ([k, v]) => [k, v && await get(v)])));
+        // One voice of each feeling is enough to begin. The others join while the player practises and plays.
+        const voices = Object.fromEntries(await Promise.all(Object.entries(d.voices).map(async ([e, ids]) => { const list = [], all = ids.map((v) => get(v).then((c) => { if (c) list.push(c); return c || Promise.reject(new Error('missing')); })); const rest = Promise.allSettled(all); await Promise.any(all).catch(() => rest); return [e, list]; }))), say2 = Object.fromEntries(await Promise.all(Object.entries(d.say).map(async ([k, v]) => [k, v && await get(v)])));
         if (!alive()) return; await practise(id, voices, d.names ? Object.fromEntries(d.names.map((e, i) => [e, [say2[`q${i}`]].filter(Boolean)])) : null, alive); if (!alive()) return;
         $('#cover').hidden = true; begin(id, d.run, mod.default, voices, say2, alive, d.names);
-      } catch (e) { if (!alive()) return; b.disabled = false; b.textContent = words('gmStart'); fail(e); }
+      } catch (e) { if (!alive()) return; ready = prepare(id); b.disabled = false; b.textContent = words('gmStart'); fail(e); }
     };
   }
 
