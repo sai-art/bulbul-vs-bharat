@@ -1,0 +1,3 @@
+Every sound in this folder is CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/
+They come from Kenney (kenney.nl), and from authors on OpenGameArt and Freesound who chose CC0, through the open "game-sound-effects" collection
+(github.com/ChrisWu132/game-sfx). They were cut and made smaller for this game. No credit is required. Thank you all the same.
