@@ -27,7 +27,7 @@ export default handler('POST', async (req) => {
     return out;
   }
   // The Games section sends a finished run, or a nickname for the scoreboard.
-  if (req.body.run !== undefined) { await limit(req, 'run', 200); return finish({ run: req.body.run, score: req.body.score, react: req.body.react, session }); }
+  if (req.body.run !== undefined) { await limit(req, 'run', 200); return finish({ run: req.body.run, score: req.body.score, react: req.body.react, named: req.body.named, session }); }
   if (req.body.nick !== undefined) { await limit(req, 'nick', 20); return rename(session, req.body.nick); }
   if (!/^[a-f0-9]{16}$/.test(id || '') || !EMOTIONS.includes(guess) || typeof saysHuman !== 'boolean') throw new Stop(400, 'Pick an emotion and a voice first.');
   // Both extras are optional, and anything unexpected is ignored rather than refused.
