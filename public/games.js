@@ -140,7 +140,7 @@ export function arcade(x) {
       c.innerHTML = `<div><h2>${t('gmPause')}</h2><button class="go" id="kp">${t('gmKeep')}</button>${score && id !== 'daily' ? `<button class="go second" id="fs">${t('gmFin')}</button>` : ''}<button class="quiet" id="lv">${t('gmMore')}</button></div>`;
       const back = () => { c.hidden = true; c.innerHTML = ''; pause(false); }; $('#kp').onclick = back; $('#kp').focus(); if ($('#fs')) $('#fs').onclick = () => { back(); k.end(); }; $('#lv').onclick = () => { pause(false); hub(); };
     };
-    setBed(GAMES[id].bed); stopGame = () => { document.body.classList.remove('held'); k.hush(); bed?.stop(); bed = null; off.abort(); ear.resume(); }; on(document, 'visibilitychange', () => (document.hidden ? ear.suspend() : !k.held() && ear.resume())); try { game(k); } catch (e) { console.error(e); fail(new Error('This game needs 3D, and this browser has it turned off. Try another browser.')); }
+    setBed(GAMES[id].bed); stopGame = () => { document.body.classList.remove('held'); k.hush(); bed?.stop(); bed = null; off.abort(); ear.resume(); }; on(document, 'visibilitychange', () => (document.hidden ? ear.suspend() : !k.held() && ear.resume())); try { game(k); } catch (e) { console.error(e); fail(new Error('This game needs 3D, and this browser has it turned off right now. Close the browser fully and open it again, or try another browser.')); }
   }
 
   /** Teach the Bulbul, small: three tries without names. One pick wins a life. */
