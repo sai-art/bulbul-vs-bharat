@@ -48,7 +48,7 @@ test('every language has every instruction, in its own script', () => {
   for (const [k, v] of Object.entries(LANGUAGES)) assert.ok(UI[v.ui || k], k);
   for (const [k, re] of Object.entries(block)) {
     assert.deepEqual(Object.keys(UI[k]).sort(), Object.keys(UI.en).sort(), k);
-    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|Sarvam|WhatsApp/g, '')].every((c) => re.test(c) || /[\s\d,.?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
+    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|Sarvam|WhatsApp|\{[gn]\}/g, '')].every((c) => re.test(c) || /[\s\d,.:?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
   }
   assert.equal(Object.keys(ABOUT).length, 5);
 });
@@ -395,4 +395,26 @@ test('a recipe needs ten picks and a clear winner, and then the agents speak tha
   const old = mock.reply; mock.reply = { say: 'Hello', feeling: 'sad' }; const s = sid(), voice = async (lang) => { const [, a] = await send('/api/agent', { do: 'talk', agent: 'guide', lang, text: 'Hello', session: s }); await fetch(`${base}/api/agent`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'voice', id: a.id, session: s }) }); return calls.filter((c) => c.path === '/text-to-speech').at(-1).body; };
   assert.equal((await voice('gu')).pace, book.settings.pace); assert.equal((await voice('pa')).pace, undefined); mock.reply = old;
   await add('none', 30); assert.equal(await best(), 'none'); await add('asked', 29); assert.equal(await best(), null); // too close
+});
+test('a game run gives voices, counts one score, and fills the daily board and the language teams', async () => {
+  for (const emotion of EMOTIONS) for (const lineId of ['ta-who', 'ta-tomorrow']) await admin({ action: 'voice', lineId, emotion });
+  const s = sid(), start = async (game = 'heist', who = s) => (await send(`/api/round?game=${game}&lang=ta&session=${who}`)), end = (run, score, more = {}) => send('/api/vote', { run, score, session: s, ...more });
+  const [, a] = await start(); assert.ok(a.voices.happy.length && a.voices.angry.length); assert.equal((await fetch(`${base}/api/audio?id=${a.voices.angry[0]}`)).status, 200);
+  const [ok, b] = await end(a.run, 4, { react: [420, 480, -1, 99999, 'x'] }); assert.equal(ok, 200); assert.equal(b.top[0].score, 4); assert.equal(b.top[0].me, true); assert.equal(b.place, 1); assert.deepEqual(b.teams, [['ta', 10]]);
+  assert.equal((await end(a.run, 5))[1].best, 4); // the same run again changes nothing
+  const [, c] = await start(); assert.equal((await end(c.run, 2))[1].best, 4); // the best run of the day stays
+  for (const bad of [-1, 1.5, 9999, '7', null]) assert.equal((await end((await start())[1].run, bad))[0], 400, String(bad));
+  assert.equal((await end((await start())[1].run, 60))[0], 400); // too many points for the time
+  assert.equal((await end('0'.repeat(24), 1))[0], 404); assert.equal((await start('chess'))[0], 400); assert.equal((await send(`/api/stats?board=chess&session=${s}`))[0], 400);
+  const other = (await send(`/api/stats?board=heist&session=${sid()}`))[1]; assert.equal(other.top.length, 1); assert.equal(other.top[0].me, false); assert.equal(other.place, null); assert.ok(!JSON.stringify(other).includes(s));
+  assert.equal((await one('HGETALL', 'react')).length / 2, 3); assert.equal((await send('/api/stats'))[1].felt.ta.ms, null); await one('HINCRBY', 'react', 'ta|400', 9); assert.equal((await send('/api/stats'))[1].felt.ta.ms, 425);
+});
+test('a nickname is checked before it is shown', async () => {
+  const s = sid(), name = (nick) => send('/api/vote', { nick, session: s }); assert.equal((await name('రవి <b>'))[1].name, 'రవి b'); assert.equal((await name('x'))[0], 400); assert.equal((await name('call 98765'))[0], 400);
+  mock.guard = { bad: 0.9 }; assert.equal((await name('rude'))[0], 422); mock.guard = { ok: 1 };
+});
+test('the laddu game opens once its voices are made, and each voice is made once', async () => {
+  const ask = () => send(`/api/round?game=laddu&lang=ta&session=${sid()}`); assert.equal((await ask())[0], 404);
+  let r; for (let i = 0; i < 40 && r?.left !== 0; i++) [, r] = await send('/api/ready?games=1'); assert.equal(r.left, 0); const at = calls.length; await send('/api/ready?games=1'); assert.equal(calls.slice(at).filter((c) => c.path === '/text-to-speech').length, 0);
+  const [ok, d] = await ask(); assert.equal(ok, 200); assert.equal(new Set(Object.values(d.say)).size, 6);
 });
