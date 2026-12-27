@@ -1,12 +1,13 @@
-// The Agent Factory, live calls and the Feeling Coach. "call" opens a live call, "mood" counts the guess after it, "team" splits a task between agents. "coach" says a line three ways, "choose" counts the blind pick, "page" reads a photo of a page, "talk" writes a reply, "voice" says it, and "rate" counts whether the voice suits the job.
+// The Agent Factory, live calls and the Feeling Coach. "call" opens a live call, "mood" counts the guess after it, "team" splits a task between agents. "coach" says a line three ways, "choose" counts the blind pick, "page" reads a photo of a page, "talk" writes a reply, "voice" says it, "rate" counts whether the voice suits the job, and "say" reads a typed line aloud with its feeling, in the language you pick.
 // What visitors say is not stored. A reply is kept for half an hour so that it can be voiced and rated.
 import { randomBytes } from 'node:crypto';
 import { AGENTS, CHECKED, FIT, NAMES, STYLES, agentVoice, cut, goodLang, pageText, perDay, readReply } from '../lib/agents.js';
 import { coach, choose } from '../lib/coach.js';
-import { EMOTIONS } from '../lib/config.js';
+import { EMOTIONS, voiceFor } from '../lib/config.js';
 import { CALLABLE, callsPerDay, guessMood, ticket } from '../lib/live.js';
 import { Stop, dailyCap, handler, limit, sessionOf } from '../lib/http.js';
-import { converse, dictate, guard, hear, readPage, secondCheck, speakReply } from '../lib/sarvam.js';
+import { carry, converse, dictate, feelingOf, guard, hear, readPage, secondCheck, speakReply } from '../lib/sarvam.js';
+import { count } from '../lib/metrics.js';
 import { many, one } from '../lib/store.js';
 import { learned, settings } from '../lib/teach.js';
 import { split } from '../lib/team.js';
@@ -91,6 +92,30 @@ async function threeWays(req) {
   return coach({ text, lang, feeling });
 }
 
+/** What works best for each feeling so far, until enough people have taught it. */
+const START = { happy: 'asked', angry: 'asked', sad: 'bold', fear: 'bold', confused: 'asked' };
+/** Say it with feeling: one typed line, carried into a language and spoken. Nothing is stored. */
+async function say(req) {
+  const { lang, feeling } = req.body, text = cut(req.body.text, 120);
+  if (!goodLang(lang) || (feeling !== undefined && !EMOTIONS.includes(feeling))) throw new Stop(400, 'Choose a feeling and a language.');
+  if (!/[\p{L}\p{N}]/u.test(text)) throw new Stop(400, 'Type something first.');
+  await limit(req, 'say', 40);
+  if (await one('GET', 'agents:off')) throw new Stop(503, 'The bulbul is resting for now. The games are still open.');
+  await dailyCap('say', perDay(), 'The bulbul has used up today’s free voices. Come back tomorrow. The games are still open.');
+  const [notice, felt, moved] = await Promise.all([
+    guard(text, 'Says one typed line aloud with a feeling, like an actor. Lines from everyday life are ok.', ''),
+    feeling || feelingOf(text).catch((e) => { console.error(e.message); return 'happy'; }),
+    // A line that is already in the chosen language is refused by the translator. Then the bird says it as it was typed.
+    carry(text, lang).catch((e) => { console.warn(e.message); return text; })
+  ]);
+  if (notice === 'selfharm' || notice === 'emergency') return { notice };
+  if (notice === 'unsafe') throw new Stop(422, 'We cannot say this line. Try another one.');
+  const line = cut(moved, 240) || text, recipe = (await how({ lang, feeling: felt })) || settings(lang, felt, START[felt]);
+  const { wav } = prepare(await speakReply({ say: line, feeling: felt, lang, speaker: voiceFor(lang) }, recipe));
+  await many([['HINCRBY', 'saidit', `${lang}|${felt}`, 1], ...count('say')]);
+  return { text: line, feeling: felt, audio: wav.toString('base64') };
+}
+
 /** A live call. The answer holds a single-use address, so the visitor's phone can talk to Sarvam directly. */
 async function call(req) {
   const { lang, agent } = req.body;
@@ -124,6 +149,7 @@ export default handler('POST', async (req, res) => {
   const { do: what, id, fit } = req.body || {}, session = sessionOf(req.body?.session);
   if (what === 'talk') return talk(req);
   if (what === 'page') return page(req);
+  if (what === 'say') return say(req);
   if (what === 'coach') return threeWays(req);
   if (what === 'team') return team(req);
   if (what === 'call') return call(req);

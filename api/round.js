@@ -9,7 +9,7 @@ export default handler('GET', async (req) => {
   const { lang, clip: asked } = req.query;
   const session = sessionOf(req.query.session);
   if (!Object.hasOwn(LANGS, lang)) throw new Stop(400, 'Choose a language.');
-  await limit(req, 'round', 400);
+  await limit(req, 'round', 6000);
   // With ?teach=1 it gives the next lesson of Teach the Bulbul: one feeling and three tries, without names.
   if (req.query.teach) {
     const next = await lesson(lang, session);
@@ -17,7 +17,7 @@ export default handler('GET', async (req) => {
     return next;
   }
   // With ?game=heist it starts a run in the Games section.
-  if (req.query.game) return deal(String(req.query.game), lang);
+  if (req.query.game) return deal(String(req.query.game), lang, session);
   let clip = null;
   if (/^[a-f0-9]{16}$/.test(asked || '')) {
     const [voted] = await many([['SMEMBERS', `voted:${asked}`]]);
