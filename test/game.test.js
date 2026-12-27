@@ -9,7 +9,7 @@ import { BASELINE, isRow } from '../lib/baseline.js';
 import { ACTORS, measure, summary } from '../lib/checkup.js';
 import { samples, steps, voice } from '../public/measure.js';
 import { many, one } from '../lib/store.js';
-import { ACTIONS, AGENTS, cut, readReply } from '../lib/agents.js';
+import { ACTIONS, AGENTS, brief, cut, readReply } from '../lib/agents.js';
 import { explain } from '../api/admin.js';
 import { EMOTIONS, LANGS, LINES } from '../lib/config.js';
 import { prepare, readWav, writeWav } from '../lib/wav.js';
@@ -443,4 +443,36 @@ test('nothing is sent to the database when there is nothing to ask', async () =>
 test('AI voices may be cached for everyone, a person\'s recording may not', async () => {
   const cache = async (id) => (await fetch(`${base}/api/audio?id=${id}`)).headers.get('cache-control'), [, d] = await send(`/api/round?game=chai&lang=ta&session=${sid()}`), id = 'abcdef0123456789';
   assert.match(await cache(d.voices.sad[0]), /^public/); await many([['SET', `audio:${id}`, 'AAAA'], ['SET', `clip:${id}`, JSON.stringify({ id, src: 'human' })]]); assert.match(await cache(id), /^private/);
+});
+
+test('Say it with feeling carries a line into the chosen language, speaks it and stores no words', async () => {
+  calls.length = 0; const ask = (o) => send('/api/agent', { do: 'say', session: sid(), text: 'I love you', lang: 'te', ...o }), [code, r] = await ask({});
+  assert.equal(code, 200); assert.match(r.text, /^te-IN I love you/); assert.equal(r.feeling, 'happy'); assert.ok(r.audio.length > 1000);
+  const moved = calls.find((c) => c.path === '/translate').body; assert.equal(moved.model, 'mayura:v1'); assert.equal(moved.source_language_code, 'auto');
+  const spoken = calls.filter((c) => c.path === '/text-to-speech'); assert.equal(spoken.length, 1); assert.match(spoken[0].body.text, /^<happy>/);
+  assert.equal((await ask({ lang: 'hinglish', feeling: 'sad' }))[1].feeling, 'sad'); assert.equal(calls.filter((c) => c.path === '/translate').at(-1).body.mode, 'code-mixed');
+  assert.equal((await ask({ text: '  ' }))[0], 400); assert.equal((await ask({ feeling: 'love' }))[0], 400);
+  mock.guard = { ok: .1, unsafe: .9 }; try { assert.equal((await ask({ text: 'something nasty' }))[0], 422); } finally { mock.guard = { ok: 1 }; }
+  mock.guard = { ok: .2, selfharm: .8 }; try { assert.equal((await ask({ text: 'a sad line' }))[1].notice, 'selfharm'); } finally { mock.guard = { ok: 1 }; }
+});
+test('an agent is told to answer the newest message, and the wish maker is not tied to the New Year', () => {
+  const b = brief('wish', 'en', null, '2026-12-28T10:00'); assert.match(b, /newest message/); assert.doesNotMatch(b, /such as a New Year wish/);
+});
+test('the bulbul reacts to typed words in several languages', async () => {
+  const { guessMood } = await import('../public/react.js');
+  assert.equal(guessMood(''), null); assert.equal(guessMood('I love you'), 'happy'); assert.equal(guessMood('నాకు భయం'), 'fear'); assert.equal(guessMood('I hate this'), 'angry'); assert.equal(guessMood('kitab'), 'still');
+});
+test('every language has every word of the first screen', async () => {
+  const { UI } = await import('../public/languages.js');
+  for (const [l, w] of Object.entries(UI)) for (const k of ['hmH', 'hmL', 'hmY', 'hmA', 'hmS', 'hmG', 'syN', 'syT', 'syL', 'syP', 'syB', 'syI', 'syM', 'syW', 'sy1', 'sy2', 'sy3']) assert.ok(w[k], `${l} ${k}`);
+  for (const w of Object.values(UI)) assert.match(w.hmS, /\{n\}/);
+});
+test('the owner sees visitors and games, and visitors are counted without a list of names', async () => {
+  const a = sid(), b = sid(); for (const s of [a, a, b]) assert.equal((await send('/api/vote', { event: 'open', lang: 'te', wide: false, session: s }))[0], 200); await send('/api/vote', { event: 'share', session: a }); assert.equal((await send('/api/vote', { event: 'anything', session: a }))[1].ok, false);
+  assert.equal((await send('/api/admin', { action: 'metrics' }))[0], 401); const [code, m] = await admin({ action: 'metrics', days: 7 });
+  assert.equal(code, 200); assert.equal(m.today.people, 2); assert.equal(m.today.fresh, 2); assert.equal(m.langs.te, 2); assert.equal(m.screens.phone, 2); assert.ok(m.now >= 2); assert.equal(m.days.length, 7); assert.ok(m.today.started >= 1); assert.ok(m.limits.find((x) => x.name === 'say').used >= 1);
+  assert.doesNotMatch(JSON.stringify(m), new RegExp(a));
+});
+test('the leaderboard shows every game at once', async () => {
+  const [code, b] = await send('/api/stats?leaders=1&session=' + sid()); assert.equal(code, 200); assert.ok(b.games.heist && b.games.daily); assert.equal(b.games.heist.place, null);
 });
