@@ -255,7 +255,7 @@ test('extras are checked by code: dates, quizzes, tunes and lists', () => {
   assert.equal(ACTIONS.quiz.clean({ question: 'Q', options: ['a', 'a', 'b'], answer: 0 }), null); assert.equal(ACTIONS.quiz.clean({ question: 'Q', options: ['a', 'b', 'c'], answer: 3 }), null);
   assert.deepEqual(ACTIONS.tune.clean({ notes: ['S', 'R', 'X', 'G', 'P'] }).steps, [0, 2, 4, 7]); assert.equal(ACTIONS.list.clean({ title: 'T', items: ['one'] }), null);
   assert.equal(readReply('calendar', JSON.stringify({ say: 'Done.', feeling: 'calm', event: { show: false } }), now).action, null);
-  assert.ok(cut('One. Two is a much longer sentence here.', 20).length <= 21); assert.equal(Object.keys(AGENTS).length, 10);
+  assert.ok(cut('One. Two is a much longer sentence here.', 20).length <= 21); assert.equal(Object.keys(AGENTS).length, 11);
 });
 test('the owner can pause the agents, and the day has a limit', async () => {
   mock.reply = { say: 'Fine.', feeling: 'calm' };
@@ -416,5 +416,23 @@ test('a nickname is checked before it is shown', async () => {
 test('the laddu game opens once its voices are made, and each voice is made once', async () => {
   const ask = () => send(`/api/round?game=laddu&lang=ta&session=${sid()}`); assert.equal((await ask())[0], 404);
   let r; for (let i = 0; i < 40 && r?.left !== 0; i++) [, r] = await send('/api/ready?games=1'); assert.equal(r.left, 0); const at = calls.length; await send('/api/ready?games=1'); assert.equal(calls.slice(at).filter((c) => c.path === '/text-to-speech').length, 0);
-  const [ok, d] = await ask(); assert.equal(ok, 200); assert.equal(new Set(Object.values(d.say)).size, 6);
+  const [ok, d] = await ask(); assert.equal(ok, 200); assert.equal(new Set(Object.values(d.say)).size, 18); assert.ok(['calm', 'scared', 'scared2'].every((v) => [0, 1, 2].every((i) => d.say[`${v}.${i}`])));
+});
+test('every game mixes in new sentences, and the tea stall uses only its own', async () => {
+  const lines = async (game) => { const [ok, d] = await send(`/api/round?game=${game}&lang=ta&session=${sid()}`); assert.equal(ok, 200, game); return d; }, names = await one('MGET', ...['happy', 'sad', 'angry', 'fear'].flatMap((e) => [0, 1, 2, 3, 4].map((i) => `arcade:ta:talk:${e}:${i}`))), tea = await one('MGET', ...['happy', 'sad', 'angry'].flatMap((e) => ['0', '0b', '1', '1b'].map((i) => `arcade:ta:tea:${e}:${i}`)));
+  for (const [game, e] of [['heist', 'happy'], ['auto', 'fear'], ['kite', 'fear'], ['echo', 'sad'], ['cricket', 'angry'], ['dark', 'happy']]) { const d = await lines(game); assert.ok(d.voices[e].some((x) => names.includes(x)), game); assert.equal(new Set(d.voices[e]).size, d.voices[e].length, game); }
+  const d = await lines('chai'); for (const e of ['happy', 'sad', 'angry']) { assert.equal(d.voices[e].length, 4); assert.ok(d.voices[e].every((x) => tea.includes(x))); }
+  assert.deepEqual((await lines('cheer')).voices, {});
+});
+test('the Daily Challenge gives everyone the same ten voices and counts only the first try', async () => {
+  const open = async (s) => (await send(`/api/round?game=daily&lang=ta&session=${s}`))[1], a = sid(), b = sid(), one1 = await open(a), two = await open(b); assert.deepEqual(one1.say, two.say); assert.deepEqual(one1.names, two.names); assert.equal(one1.names.length, 10); assert.equal(new Set(Object.values(one1.say)).size, 10);
+  for (const e of EMOTIONS) assert.equal(one1.names.filter((x) => x === e).length, 2);
+  const guess = one1.names.map((e, i) => (i ? e : 'late')), [ok, r] = await send('/api/vote', { run: one1.run, score: 4, named: guess, session: a }); assert.equal(ok, 200); assert.equal(r.best, 4);
+  const again = await open(a), [, r2] = await send('/api/vote', { run: again.run, score: 5, named: guess, session: a }); assert.equal(r2.best, 4); const n = (await send('/api/stats'))[1].named; assert.equal(n.runs, 1);
+  const all = Object.values(n.langs.ta); assert.equal(all.reduce((x, o) => x + o.n, 0), 10); assert.equal(all.reduce((x, o) => x + o.right, 0), 9);
+  await send('/api/vote', { run: two.run, score: 4, named: ['x', ...guess.slice(1)], session: b }); assert.equal(Object.values((await send('/api/stats'))[1].named.langs.ta).reduce((x, o) => x + o.n, 0), 19); // a made-up feeling is not counted
+});
+test('the sad bulbul answers with a mood between 0 and 100', async () => {
+  const say = (mood) => readReply('friend', JSON.stringify({ say: 'My kite is stuck.', feeling: 'sad', mood }), '2026-12-27T10:00'); assert.deepEqual(say({ show: true, level: 35 }).action, { kind: 'mood', level: 35 }); assert.equal(say({ show: true, level: 900 }).action.level, 100); assert.equal(say({ show: true, level: 'x' }).action, null);
+  const old = mock.reply; mock.reply = { say: 'Hee hee!', feeling: 'happy', mood: { show: true, level: 72 } }; const [ok, r] = await send('/api/agent', { do: 'talk', agent: 'friend', lang: 'ta', text: 'A joke', session: sid() }); mock.reply = old; assert.equal(ok, 200); assert.equal(r.action.level, 72);
 });
