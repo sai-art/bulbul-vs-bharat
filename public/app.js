@@ -1,10 +1,11 @@
 import { enter3d, Actor, COLOURS, face, portrait } from '/cast.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '/languages.js';
 import { agentFactory, linkNumbers } from '/agents.js';
-import { callCard, coachCard, recipeCard, reportCard, voiceCheckup } from '/report.js';
+import { callCard, coachCard, feltCard, recipeCard, reportCard, voiceCheckup } from '/report.js';
 import { studio } from '/studio.js';
 import { live } from '/live.js';
 import { teacher } from '/teach.js';
+import { arcade } from '/games.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = $('#main'), actor = new Actor($('#actor')), flood = $('#flood'), bubble = $('#bubble');
@@ -28,7 +29,7 @@ const two = (k) => t(k) + (ui() === 'en' ? '' : `<small>${esc(UI.en[k])}</small>
 const feel = (e) => esc(LANGUAGES[lang].feelings?.[FEELINGS.indexOf(e)] || NAMES[e]);
 const feel2 = (e) => (ui() === 'en' ? `<b>${NAMES[e]}</b>` : `<b>${feel(e)}</b><span>${NAMES[e]}</span>`);
 const challenge = new URLSearchParams(location.search).get('clip');
-let usedChallenge = false, run = [], screen = 0, stopHome = 0;
+let games = null, usedChallenge = false, run = [], screen = 0, stopHome = 0;
 const heard = new Set(box.get('heard', []));
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -65,7 +66,7 @@ const setLang = (l) => { lang = l; box.set('lang', l); frame(); };
 
 function paint(feeling) { flood.classList.remove('on'); if (!feeling) return; flood.style.setProperty('--feel', COLOURS[feeling]); void flood.offsetWidth; flood.classList.add('on'); }
 function show(html, staged = true) {
-  screen++; clearInterval(stopHome); sound.stop(); actor.level = () => 0; bubble.hidden = true;
+  screen++; games?.leave(); document.body.classList.remove('gaming'); clearInterval(stopHome); sound.stop(); actor.level = () => 0; bubble.hidden = true;
   document.body.classList.remove('talking', 'lesson'); document.body.classList.toggle('staged', staged); document.body.classList.toggle('home', html.startsWith('<div class="rowwrap"')); $('#show').hidden = !staged; main.innerHTML = html; scrollTo(0, 0);
 }
 const nav = (name) => $$('nav button').forEach((b) => (b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
@@ -131,16 +132,17 @@ const example = async (l) => (examples[l] ||= await api('sample?lang=' + l));
 async function home() {
   nav(''); view = home;
   show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button></div><h1><span>${t('tcH1')}</span> <span>${t('tcH2')}</span></h1><p class="lead">${t('tcL')}</p>
+    <button class="go" id="tch">${t('tcT')}</button><p class="note under">${t('free')}</p>
+    <section class="arc"><h2>${t('gmT')}</h2><div class="agents row">${games.tiles()}</div></section>
     <ol class="steps">${['step1', 'tcPick', 'tcLearn'].map((k) => `<li>${t(k)}</li>`).join('')}</ol>
     <section id="try" hidden><h3>${t('tryIt')}</h3><div class="faces" role="group" aria-label="${t('tryIt')}">${FEELINGS.map((e) => `<button data-e="${e}" aria-pressed="false">${face(e)}${feel2(e)}</button>`).join('')}</div><p class="note" id="tryNote">${t('tryNote')}</p></section>
-    <button class="go stay" id="tch">${t('tcT')}</button><p class="note under">${t('free')}</p>
     <section class="second"><h2><span>${t('head1')}</span> <span>${t('head2')}</span></h2><p>${t('lead')}</p><button class="quiet" id="g">${t('tcG')}</button>
     ${spoken.includes(ui()) ? `<button class="quiet hearit" id="how"><b></b>${t('guide')}</button>` : ''}<button class="quiet" id="rc">${t('recordToo')}</button></section>
     <div class="agents duo">${rooms.tiles()}</div>${agents.doors()}
     <section class="meet"><h2>${t('agNew')}</h2><div class="agents row">${agents.strip(8)}</div><button class="quiet" id="ag">${t('agAll')}</button></section>
     <section class="why"><h2>${t('why')}</h2><p>${t('whyText')}</p><p>${t('name')}</p></section>`);
   $('#pick').onclick = pickLang; if ($('#how')) $('#how').onclick = hearGuide;
-  $('#tch').onclick = lessons.start; $('#g').onclick = startGuess; $('#rc').onclick = act; rooms.open(); agents.open(); $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
+  $('#tch').onclick = lessons.start; $('#g').onclick = startGuess; $('#rc').onclick = act; rooms.open(); agents.open(); games.open(); $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
   let i = 0; const step = () => { const e = FEELINGS[i % 5]; actor.set(i % 2 ? 'person' : 'bulbul', e, `${i % 2 ? 'A person' : 'A bulbul bird'} looking ${NAMES[e].toLowerCase()}`); paint(e); i++; };
   step(); if (!calm()) stopHome = setInterval(step, 2300);
   const here = screen, l = lang; let s;
@@ -331,7 +333,7 @@ async function map(which = 'all') {
     ${v.bulbul.thoughtHuman === null ? '' : `<p>Listeners took the AI for a real person ${pct(v.bulbul.thoughtHuman)}% of the time.</p>`}
     ${s.rematches.length ? `<h2 style="margin-top:28px">Rematches</h2><p>When people win a feeling, the AI tries it again in other ways. Your guesses decide which way works.</p>${s.rematches.map((r) => { const best = r.takes.every((x) => x.share !== null) ? r.takes.reduce((a, b) => (b.share > a.share ? b : a)) : null; return `<div class="gap">${face(r.emotion)}<h3>${NAMES[r.emotion]}, ${LANGUAGES[r.lang].english}</h3><p class="note" style="margin:0">${r.takes.map((x) => `${x.name}: ${x.share === null ? `needs ${s.minGuesses - x.n}` : pct(x.share) + '%'}`).join('. ')}.${best ? ` Leading: ${best.name}.` : ''}</p></div>`; }).join('')}` : ''}
     ${s.report ? `<div class="report"><h3 style="margin-top:0">What the guesses say</h3>${s.report.text.split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join('')}<p class="note">Written by Sarvam 105B from ${s.report.guesses} guesses.</p></div>` : ''}
-    ${recipeCard(s.recipes, which)}<button class="go" id="tch">${t('tcT')}</button><button class="quiet" id="g">${t('tcG')}</button>${picker(true)}${reportCard(s, which)}${coachCard(s.coach, s.minGuesses)}${callCard(s.calls, s.minGuesses)}${voiceCheckup(s.checkup, which)}<p class="note" style="margin-top:14px">This is a public game, not a controlled study. <a href="/api/data">Download every guess</a> as open data, with no names and no audio.</p>`, false);
+    ${recipeCard(s.recipes, which)}${feltCard(s.felt, which)}<button class="go" id="tch">${t('tcT')}</button><button class="quiet" id="g">${t('tcG')}</button>${picker(true)}${reportCard(s, which)}${coachCard(s.coach, s.minGuesses)}${callCard(s.calls, s.minGuesses)}${voiceCheckup(s.checkup, which)}<p class="note" style="margin-top:14px">This is a public game, not a controlled study. <a href="/api/data">Download every guess</a> as open data, with no names and no audio.</p>`, false);
   requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-l]', main).forEach((x) => { x.style.left = x.dataset.l + '%'; if (x.dataset.w) x.style.width = x.dataset.w + '%'; })));
   $('#lang').value = which; $('#lang').onchange = (e) => map(e.target.value); $('#g').onclick = startGuess; $('#tch').onclick = () => { if (which !== 'all' && open(which)) setLang(which); lessons.start(); };
 }
@@ -342,6 +344,7 @@ async function about(english) {
   show(`<h1>How it works</h1>${own.a1 ? '<p class="note">Translated by Sarvam Translate. <button class="link" id="en">Read in English</button></p>' : ''}${p('a1')}${p('a2')}${p('a3')}
     <h3>Your voice and privacy</h3>${p('a4')}${p('a5')}
     <h3>Teach the Bulbul</h3><p>The bulbul says one line three ways: only the words, with the feeling asked for, and with a new speed and pitch as well. You hear them without names, in random order. We count one pick for each person and feeling. A way becomes the recipe after 10 picks, if it is clearly ahead of a lucky one in three. The agents on this site then speak that feeling in that way. <a href="/api/data?recipes=1">The recipe book is open data.</a></p>
+    <h3>The games</h3><p>In the <a href="#games">games</a>, the feeling in the AI voice is the only clue. The scoreboard starts again every day at midnight in India. It shows your nickname only if you write one, <b>Prism</b> checks it first, and we delete it after a week. In Mango Heist we also count how long it took you to stop after the voice turned angry, with your language and without your name. The results page shows the middle value for each language.</p>
     <h3>What each Sarvam tool does</h3><p><b>Sarvam’s latest TTS model</b> is the AI voice, and acts each line in five feelings. <b>Saaras</b> hears what a player recorded. <b>Prism</b> checks that the player said the given line, and rejects lines whose words already give the feeling away. <b>Sarvam Translate</b> writes this page in ten languages and turns every line back into English, so we can check it. <b>Sarvam 105B</b> explains the results, using only the numbers we counted. <b>Content Studio</b> dubbed the spoken guide into ten languages.</p>
     <p>In the Agent Factory, <b>Dictate</b> writes down what you say, <b>Document AI</b> reads a page you photograph, <b>Prism</b> checks each message for anything that needs care, and <b>Sarvam 105B</b> writes the reply and its feeling. For facts and quizzes, a second model from <b>Token Factory</b> checks the answer. Then <b>Sarvam’s latest TTS model</b> says it. Your messages and photos are not stored. A reply is kept for half an hour so that it can be voiced and rated.</p>
     <p>In the <a href="#team">Agent team</a>, <b>Sarvam 105B</b> splits your task between several agents, and each one answers in its own voice. <span data-call><a href="#call">Call the bulbul</a> uses <b>Sarvam Voice Agents</b>. The call goes straight from your phone to Sarvam, which may keep a record of it. We store only your guess.</span></p>
@@ -356,8 +359,10 @@ const rooms = studio({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, 
   lang: () => lang, screen: () => screen, view: (f) => { view = f; }, known: (ids) => { ids.forEach((id) => heard.add(id)); box.set('heard', [...heard].slice(-80)); } });
 const lessons = teacher({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, playBtn, session, fail, burst, ui, feel, picker, setLang, NAMES,
   lang: () => lang, screen: () => screen, view: (f) => { view = f; }, results: (l) => map(l), play: () => startGuess() });
-$$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ teach: lessons.start, guess: startGuess, agents: agents.gallery, map: () => map() })[b.dataset.go](); }; });
-const byHash = () => ({ '#about': about, '#agents': agents.gallery, '#battle': () => rooms.battle(), '#coach': () => rooms.coach(), '#team': () => agents.talk('team'), '#call': document.body.classList.contains('nocalls') ? agents.gallery : () => phone.call() })[location.hash] || agents.fromLink(location.hash) || rooms.fromLink(location.hash) || lessons.fromLink(location.hash);
+games = arcade({ $, $$, esc, t, show, nav, api, sound, session, box, fail, feel, burst, calm, ui, setLang,
+  lang: () => lang, screen: () => screen, view: (f) => { view = f; }, guess: () => startGuess(), battle: () => rooms.battle() });
+$$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ teach: lessons.start, guess: games.hub, agents: agents.gallery, map: () => map() })[b.dataset.go](); }; });
+const byHash = () => ({ '#about': about, '#agents': agents.gallery, '#games': games.hub, '#battle': () => rooms.battle(), '#coach': () => rooms.coach(), '#team': () => agents.talk('team'), '#call': document.body.classList.contains('nocalls') ? agents.gallery : () => phone.call() })[location.hash] || agents.fromLink(location.hash) || rooms.fromLink(location.hash) || lessons.fromLink(location.hash) || games.fromLink(location.hash);
 $('#show').onclick = () => { actor.poke(); navigator.vibrate?.(12); };
 setTimeout(() => enter3d(actor, $('#show'), agents.repaint), 350);
 addEventListener('hashchange', () => (byHash() ? byHash()() : home()));

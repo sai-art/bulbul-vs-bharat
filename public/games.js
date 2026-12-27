@@ -1,0 +1,120 @@
+// The Games section: the list, the scoreboard, and the shell around each 3D game. A game file only draws its world and says
+// what the player did. app.js passes in everything the screens share.
+import { LANGUAGES, UI } from '/languages.js';
+import { face } from '/cast.js';
+
+export const GAMES = { heist: ['g1n', 'g1d'], cricket: ['g2n', 'g2d'], laddu: ['g3n', 'g3d'], dark: ['g4n', 'g4d'] };
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3 15.2 3 8.9A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 9 2.1c0 6.3-9 11.6-9 11.6z"/></svg>';
+
+export function arcade(x) {
+  const { $, $$, esc, t, show, api, sound, session, box, fail, feel, burst, calm } = x, words = (k) => UI[x.ui()][k];
+  let ear = null, stopGame = null; const kept = {};
+  const tile = (id) => `<button class="agent game" data-game="${id}"><img src="/games/${id}.jpg" alt="" width="640" height="400"><span><b>${t(GAMES[id][0])}</b><small>${t(GAMES[id][1])}</small></span></button>`;
+  const openTiles = () => $$('[data-game]').forEach((b) => { b.onclick = () => play(b.dataset.game); });
+
+  function hub() {
+    x.nav('guess'); x.view(hub);
+    show(`<div class="factory"><h1>${t('gmT')}</h1><p class="lead">${t('gmL')}</p><div class="agents games">${Object.keys(GAMES).map(tile).join('')}
+      <button class="agent game flat" id="gg"><i class="row5" aria-hidden="true">${['happy', 'sad', 'angry'].map((e) => face(e)).join('')}</i><span><b>${t('head1')}</b><small>${t('head2')}</small></span></button>
+      <button class="agent game flat" id="gb"><i class="row5 warm" aria-hidden="true">${['fear', 'happy', 'confused'].map((e) => face(e)).join('')}</i><span><b>${t('btT')}</b><small>${t('btL')}</small></span></button></div>
+      <div id="teams"></div></div>`, false);
+    openTiles(); $('#gg').onclick = x.guess; $('#gb').onclick = x.battle; const here = x.screen();
+    api('stats?' + new URLSearchParams({ board: 'heist', session })).then((b) => { if (here === x.screen()) $('#teams').innerHTML = teams(b.teams); }).catch(() => { /* the scores are a bonus */ });
+  }
+  const teams = (list) => { if (!list?.length) return ''; const top = Math.max(1, ...list.map(([, n]) => n)); return `<section class="card"><h2>${t('gmTeams')}</h2><ol class="teams">${list.slice(0, 6).map(([l, n]) => `<li${l === x.lang() ? ' class="mine"' : ''}><i style="width:${Math.max(8, (100 * n) / top)}%"></i><b>${LANGUAGES[l]?.name || esc(l)}</b><span>${n}</span></li>`).join('')}</ol></section>`; };
+
+  // ---- voices, played with exact timing and direction
+  async function decode(id) {
+    const r = await fetch('/api/audio?id=' + id); if (!r.ok) throw new Error('This voice could not be loaded. Try again.'); const buf = await ear.decodeAudioData(await r.arrayBuffer()), d = buf.getChannelData(0), step = Math.round(buf.sampleRate / 50), env = [];
+    for (let i = 0; i + step <= d.length; i += step) { let s = 0; for (let j = 0; j < step; j++) s += d[i + j] * d[i + j]; env.push(Math.sqrt(s / step)); }
+    const top = Math.max(.01, ...env), e = env.map((v) => v / top), last = e.findLastIndex((v) => v > .06); return { id, buf, env: e, onset: Math.max(0, e.findIndex((v) => v > .14)) / 50, end: (last < 0 ? e.length : last + 1) / 50 };
+  }
+  /** Says one clip. The handle knows how far it is, for the mouth and for the rules of the game. */
+  function say(clip, { rate = 1, pan = 0, gain = 1, onend } = {}) {
+    const s = ear.createBufferSource(), g = ear.createGain(), p = ear.createStereoPanner ? ear.createStereoPanner() : null, at = ear.currentTime; s.buffer = clip.buf; s.playbackRate.value = rate; g.gain.value = gain; if (p) p.pan.value = pan; s.connect(g); if (p) { g.connect(p); p.connect(ear.destination); } else g.connect(ear.destination);
+    const h = { clip, done: false, time: () => (ear.currentTime - at) * rate, level: () => (h.done ? 0 : clip.env[Math.floor(h.time() * 50)] || 0), ended: () => h.done || h.time() >= clip.end, place(q, v) { if (p) p.pan.setTargetAtTime(q, ear.currentTime, .03); g.gain.setTargetAtTime(v, ear.currentTime, .03); }, stop() { h.done = true; try { s.stop(); } catch { /* already over */ } } };
+    s.onended = () => { const early = h.done; h.done = true; if (!early) onend?.(); }; s.start(); return h;
+  }
+  /** Short sounds made on the spot, so nothing has to load. */
+  function beep(notes, type = 'triangle', v = .12) { let at = ear.currentTime; for (const [f, d, to] of notes) { const o = ear.createOscillator(), g = ear.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + d); g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.001, at + d); o.connect(g); g.connect(ear.destination); o.start(at); o.stop(at + d); at += d * .8; } }
+  const FX = { pick: () => beep([[660, .08], [990, .12]]), good: () => beep([[523, .1], [659, .1], [784, .2]]), bad: () => beep([[300, .18, 160], [180, .3, 90]], 'sawtooth', .09), hit: () => beep([[190, .09, 70]], 'square', .2), step: () => beep([[120, .04, 80]], 'sine', .1) };
+
+  async function play(id) {
+    if (!GAMES[id]) return hub(); x.nav('guess'); x.view(() => play(id));
+    show(`<div class="arcade" data-g="${id}"><canvas aria-hidden="true"></canvas><div class="hud"><div class="lives" id="lives" role="img"></div><b id="toast" aria-live="assertive"></b><div class="points"><span class="sr">${t('gmScore')}</span><b id="pts">0</b></div></div><button id="quit" aria-label="${t('gmMore')}">×</button><div id="pad"></div>
+      <div class="cover" id="cover" style="background-image:url(/games/${id}.jpg)"><div><h1>${t(GAMES[id][0])}</h1><p>${t(GAMES[id][1])}</p><p class="note">${t('gmSound')}</p><button class="go" id="st">${t('gmStart')}</button><button class="quiet" id="bk">${t('gmMore')}</button></div></div></div>`, false);
+    document.body.classList.add('gaming'); const here = x.screen(), alive = () => here === x.screen(); $('#bk').onclick = $('#quit').onclick = hub; $('#main').focus({ preventScroll: true });
+    $('#st').onclick = async () => {
+      const b = $('#st'); b.disabled = true; b.textContent = words('loading'); $('.msg')?.remove(); sound.stop();
+      try {
+        ear ||= new (window.AudioContext || window.webkitAudioContext)(); await ear.resume(); const [mod, d] = await Promise.all([import(`/game-${id}.js`), api('round?' + new URLSearchParams({ game: id, lang: x.lang(), session }))]);
+        const get = async (v) => { try { return (kept[v] ||= await decode(v)); } catch (e) { console.error(e.message); return null; } };
+        const voices = Object.fromEntries(await Promise.all(Object.entries(d.voices).map(async ([e, ids]) => [e, (await Promise.all(ids.map(get))).filter(Boolean)]))), say2 = Object.fromEntries(await Promise.all(Object.entries(d.say).map(async ([k, v]) => [k, v && await get(v)])));
+        if (!alive()) return; $('#cover').hidden = true; begin(id, d.run, mod.default, voices, say2, alive);
+      } catch (e) { if (!alive()) return; b.disabled = false; b.textContent = words('gmStart'); fail(e); }
+    };
+  }
+
+  function begin(id, run, game, voices, lines, alive) {
+    let score = 0, lives = 3, helped = false, over = false, toastAt = 0; const react = [], pad = $('#pad'), playing = new Set(), off = new AbortController(), on = (el, type, fn) => el.addEventListener(type, fn, { signal: off.signal });
+    const hearts = () => { $('#lives').innerHTML = [0, 1, 2].map((i) => `<i class="${i < lives ? '' : 'gone'}">${HEART}</i>`).join(''); $('#lives').setAttribute('aria-label', `${lives} / 3`); }; hearts();
+    const k = {
+      canvas: $('.arcade canvas'), box: $('.arcade'), pad, voices, lines, react, FX, calm: calm(), t, words, feel, esc, alive: () => alive() && !over,
+      get score() { return score; }, get lives() { return lives; },
+      add(n) { score += n; const p = $('#pts'); p.textContent = score; p.classList.remove('up'); void p.offsetWidth; p.classList.add('up'); },
+      toast(text, tone = '') { const b = $('#toast'); b.textContent = text; b.className = tone; void b.offsetWidth; b.classList.add('on'); clearTimeout(toastAt); toastAt = setTimeout(() => b.classList.remove('on'), 1500); },
+      say(clip, o = {}) { if (!clip || !k.alive()) return null; const h = say(clip, o); playing.add(h); return h; }, hush() { playing.forEach((h) => h.stop()); playing.clear(); },
+      any: (list) => list[Math.floor(Math.random() * list.length)],
+      on,
+      /** A big button under the thumb that also answers to a key. With `up` it is held down. */
+      button(id, label, key, down, up) {
+        const b = document.createElement('button'); b.id = id; b.className = 'bigpad'; b.innerHTML = label; pad.append(b); let held = false;
+        const press = () => { if (held || b.disabled || !k.alive() || !$('#cover').hidden) return; held = true; b.classList.add('down'); down(); }, lift = () => { if (!held) return; held = false; b.classList.remove('down'); up?.(); };
+        on(b, 'pointerdown', (e) => { e.preventDefault(); press(); }); for (const type of ['pointerup', 'pointercancel', 'blur']) on(window, type, lift); on(b, 'contextmenu', (e) => e.preventDefault());
+        on(window, 'keydown', (e) => { if ([].concat(key).includes(e.key) && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName) && $('#cover').hidden) { e.preventDefault(); press(); } }); on(window, 'keyup', (e) => { if ([].concat(key).includes(e.key)) lift(); });
+        return { b, press, lift };
+      },
+      async miss() { const go = await k.lose(); if (!go) k.end(); return go && k.alive(); },
+      wait: (ms) => new Promise((r) => { let left = ms, last = performance.now(); const tick = () => { const now = performance.now(); if (!document.hidden) left -= Math.min(100, now - last); last = now; left <= 0 || !alive() ? r() : setTimeout(tick, 30); }; tick(); }),
+      /** A mistake. Resolves true if the game goes on. The last life can be won back once, by teaching the AI. */
+      async lose() { lives--; hearts(); navigator.vibrate?.(60); if (lives > 0) return true; if (!helped) { helped = true; if (await lifeline(k, alive)) { lives = 1; hearts(); return alive(); } } return false; },
+      end() { if (over) return; over = true; k.hush(); off.abort(); finish(id, run, score, react, alive); }
+    };
+    stopGame = () => { k.hush(); off.abort(); ear.resume(); }; on(document, 'visibilitychange', () => (document.hidden ? ear.suspend() : ear.resume())); try { game(k); } catch (e) { console.error(e); fail(new Error('This game needs 3D, and this browser has it turned off. Try another browser.')); }
+  }
+
+  /** Teach the Bulbul, small: three tries without names. One pick wins a life. */
+  async function lifeline(k, alive) {
+    k.hush(); const c = $('#cover'); c.hidden = false; c.style.background = 'rgba(12,22,48,.55)'; c.innerHTML = `<div><h2>${t('gmLife')}</h2><button class="go" id="yes">${t('tcT')}</button><button class="quiet" id="no">${t('gmEnd')}</button></div>`; $('#yes').focus();
+    return new Promise((done) => {
+      const close = (won) => { if (alive()) { c.hidden = true; c.innerHTML = ''; } done(won); };
+      $('#no').onclick = () => close(false);
+      $('#yes').onclick = async () => {
+        $('#yes').disabled = true;
+        try {
+          const r = await api('round?' + new URLSearchParams({ teach: 1, lang: x.lang(), session })); if (r.done) return close(true); // every feeling is taught already: the life is a thank you
+          const clips = await Promise.all(r.tries.map(decode)); if (!alive()) return done(false); const played = new Set(); let now = null;
+          c.innerHTML = `<div><h2>${t('coQ')}</h2><div class="chosen still">${face(r.feeling)}<span><b>${feel(r.feeling)}</b></span></div><p class="say small-say">${esc(r.text)}</p><div class="pair3">${clips.map((_, i) => `<button class="hear" data-h="${i}" aria-label="${words('listen')}: ${i + 1}">${i + 1}</button>`).join('')}</div><p class="note">${t('tcM')}</p><div class="choose">${[0, 1, 2].map((i) => `<button data-p="${i}" disabled aria-label="${t('coB')}: ${i + 1}">${i + 1}</button>`).join('')}<button data-p="-1" disabled class="no">${t('tcO')}</button></div></div>`;
+          $$('[data-h]', c).forEach((b) => { b.onclick = () => { now?.stop(); $$('[data-h]', c).forEach((o) => o.classList.toggle('on', o === b)); now = say(clips[b.dataset.h], { onend: () => b.classList.remove('on') }); b.classList.add('heard'); played.add(b.dataset.h); if (played.size === 3) $$('[data-p]', c).forEach((o) => { o.disabled = false; }); }; });
+          $$('[data-p]', c).forEach((b) => { b.onclick = async () => { now?.stop(); $$('[data-p]', c).forEach((o) => { o.disabled = true; }); try { await api('vote', { teach: Number(b.dataset.p), id: r.id, session }); } catch { /* the life is still theirs */ } FX.good(); close(true); }; });
+        } catch (e) { if (!alive()) return done(false); $('#yes').disabled = false; fail(e); }
+      };
+    });
+  }
+
+  async function finish(id, run, score, react, alive) {
+    if (!alive()) return; const name = words(GAMES[id][0]), link = `${location.origin}/#play=${id}.${x.lang()}`, dare = words('gmDare').replace('{n}', score).replace('{g}', name), c = $('#cover'); c.hidden = false; c.style.background = 'rgba(12,22,48,.55)';
+    c.innerHTML = `<div><p class="lead">${t('gmOver')}</p><p class="huge"><b>${score}</b><span>${t('gmScore')}</span></p><button class="go" id="ag">${t('gmPlay')}</button><a class="go wa linkgo" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${dare} ${link}`)}">${t('tcW')}</a><div id="bd"><p class="note">${t('loading')}</p></div><button class="quiet" id="mo">${t('gmMore')}</button></div>`;
+    c.scrollTop = 0; $('#ag').onclick = () => play(id); $('#mo').onclick = hub; if (score) burst('#ffcb3d');
+    try { const b = await api('vote', { run, score, react, session }); if (alive()) scores(id, b, alive); } catch (e) { if (alive()) $('#bd').innerHTML = `<p class="note">${esc(e.message)}</p>`; }
+  }
+  function scores(id, b, alive) {
+    const mine = b.top.some((r) => r.me), row = (r, i) => `<li class="${r.me ? 'mine' : ''}"><i>${i}</i><b>${r.name ? esc(r.name) : `#${i}`}</b><span>${r.score}</span></li>`;
+    $('#bd').innerHTML = `<h2>${t('gmBoard')}</h2>${b.top.length ? `<ol class="board">${b.top.map((r, i) => row(r, i + 1)).join('')}${!mine && b.place ? row({ me: true, name: b.name, score: b.best }, b.place) : ''}</ol>` : `<p class="note">${t('gmNone')}</p>`}
+      ${b.best ? `<form class="nick" id="nf"><label for="nn">${t('gmNick')}</label><div><input id="nn" maxlength="16" autocomplete="off" value="${esc(b.name || '')}"><button class="quiet">${t('gmSave')}</button></div><p class="note" id="nm" aria-live="polite">${t('gmPriv')}</p></form>` : ''}${teams(b.teams)}`;
+    if ($('#nf')) $('#nf').onsubmit = async (e) => { e.preventDefault(); const f = e.target.querySelector('button'); f.disabled = true; try { await api('vote', { nick: $('#nn').value, session }); const again = await api('stats?' + new URLSearchParams({ board: id, session })); if (alive()) scores(id, again, alive); } catch (err) { if (alive()) { f.disabled = false; $('#nm').textContent = err.message; } } };
+  }
+  /** Opens a link that was sent to a friend: #play=heist.te */
+  function fromLink(hash) { const m = /^#play=([a-z]+)(?:\.([a-z]+))?$/.exec(hash || ''); if (!m || !GAMES[m[1]]) return null; return () => { if (m[2] && Object.hasOwn(LANGUAGES, m[2])) x.setLang(m[2]); return play(m[1]); }; }
+  return { hub, play, tiles: () => Object.keys(GAMES).map(tile).join(''), open: openTiles, fromLink, leave: () => { stopGame?.(); stopGame = null; } };
+}

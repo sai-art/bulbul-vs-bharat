@@ -83,3 +83,9 @@ export function voiceCheckup(c, which) {
     ${fix.length ? `<h3>Clips to fix (${fix.length})</h3><p>Listen and compare. The mistake can also be Saaras mishearing a good clip.</p><ul class="fixes">${fix.slice(0, 4).map(item).join('')}</ul>${fix.length > 4 ? `<details><summary>Show the other ${fix.length - 4}</summary><ul class="fixes">${fix.slice(4).map(item).join('')}</ul></details>` : ''}` : ''}
     <p class="note">More movement is not always better. Only listeners can say if a feeling is right, which is what the game is for.</p></section>`;
 }
+
+/** Mango Heist: how long people needed to stop once the voice was angry. */
+export function feltCard(felt, which) {
+  const rows = Object.entries(felt || {}).filter(([l, f]) => f && f.ms && (which === 'all' || l === which)).sort((a, b) => a[1].ms - b[1].ms); if (!rows.length) return '';
+  return `<section class="card"><h2>How fast people feel anger</h2><p>From Mango Heist: the time from the first angry sound until the player stopped. This is the middle value, and it includes the time a finger needs to move.</p>${table(['Language', 'Time', 'Times measured'], rows.map(([l, f]) => [LANGUAGES[l].english, `${(f.ms / 1000).toFixed(2)} s`, f.n]))}</section>`;
+}

@@ -35,8 +35,8 @@ function eyes(gap, y, z, r, brow) {
   };
 }
 
-function bird() {
-  const feather = mat(0x15151f, { roughness: .5 }), brown = 0x7a5642, red = mat(0xe3242b);
+function bird({ coat = 0x7a5642 } = {}) {
+  const feather = mat(0x15151f, { roughness: .5 }), brown = coat, red = mat(0xe3242b);
   const head = ball(.72, twoTone(0x15151f, WHITE, '(.0 - at.y - .17 + .07 * cos(at.x * 9.0)) * step(-.3, at.z) - step(at.z, -.3)'), 0, 0, 0, 1, 1.02, .96);
   const crest = mesh(new T.ConeGeometry(.33, .86, 32, 14), feather, .02, .92, -.06); { const a = crest.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const k = (a.getY(i) + .43) / .86; a.setX(i, a.getX(i) + k * k * .15); a.setZ(i, a.getZ(i) - k * k * .2); } crest.geometry.computeVertexNormals(); }
   const cheek = [-1, 1].map((s) => { const c = ball(.13, red, s * .55, -.13, .42, 1, .62, .4); c.rotation.set(0, s * .92, s * -.5); return c; });
@@ -50,7 +50,7 @@ function bird() {
   const tail = pill(.17, .7, 0x4d3626, 0, -2.42, -.86); tail.rotation.x = .9; tail.scale.z = .4;
   const feet = [-1, 1].map((s) => group(pill(.045, .22, 0x39414f, s * .3, -2.72, .1), ball(.13, 0x39414f, s * .3, -2.83, .22, 1, .35, 1.4)));
   return {
-    top, all: group(top, body, ...wings, tail, ...feet), body,
+    top, all: group(top, body, ...wings, tail, ...feet), body, legs: feet, wings, crest,
     pose(p, a) {
       eye.pose(p); const o = p[8]; low.rotation.x = o * .75; up.rotation.x = Math.PI / 2 + .28 - o * .16; inside.scale.setScalar(.5 + o * .7);
       const flap = a.feeling === 'happy' ? .35 + Math.abs(Math.sin(a.t * 12)) * .7 : a.feeling === 'fear' ? .1 + Math.sin(a.t * 40) * .05 : a.feeling === 'angry' ? .42 : a.feeling === 'sad' ? -.06 : .05 + Math.sin(a.t * 1.8) * .03;
@@ -60,8 +60,8 @@ function bird() {
   };
 }
 
-function person() {
-  const skin = mat(0xb97a50), hairy = mat(0x221b2e, { roughness: .7 });
+function person({ skinTone = 0xb97a50, hairTone = 0x221b2e, shirtTone = 0x2458c5, collarTone = 0x1b459c } = {}) {
+  const skin = mat(skinTone), hairy = mat(hairTone, { roughness: .7 });
   const head = ball(.68, skin, 0, 0, 0, .94, 1.08, .94), ears = [-1, 1].map((s) => ball(.13, skin, s * .64, -.03, 0, .6, 1, 1));
   const hair = mesh(new T.SphereGeometry(.74, 48, 28, 0, Math.PI * 2, 0, 1.62), hairy, 0, .06, -.05); hair.rotation.x = -.5; hair.scale.set(.98, 1.08, 1);
   const fringe = [[-.38, .52, .36, .27], [-.08, .63, .42, .29], [.24, .6, .4, .27], [.46, .44, .3, .22]].map(([x, y, z, r]) => ball(r, hairy, x, y, z, 1.15, .75, .8));
@@ -69,11 +69,11 @@ function person() {
   const N = 22, geo = new T.BufferGeometry(), pos = new Float32Array((N + 1) * 6), idx = []; for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setIndex(idx);
   const mouth = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0x6d1722, side: T.DoubleSide })); mouth.frustumCulled = false;
   const top = group(head, ...ears, hair, ...fringe, eye.all, nose, mouth);
-  const shirt = mat(0x2458c5), body = ball(1, shirt, 0, -1.72, -.05, .84, 1.06, .6), neck = mesh(new T.CylinderGeometry(.21, .25, .42, 24), skin, 0, -.78, -.02), collar = ring(.27, .06, mat(0x1b459c)); collar.rotation.x = Math.PI / 2; collar.position.set(0, -.86, -.02);
+  const shirt = mat(shirtTone), body = ball(1, shirt, 0, -1.72, -.05, .84, 1.06, .6), neck = mesh(new T.CylinderGeometry(.21, .25, .42, 24), skin, 0, -.78, -.02), collar = ring(.27, .06, mat(collarTone)); collar.rotation.x = Math.PI / 2; collar.position.set(0, -.86, -.02);
   const arms = [-1, 1].map((s) => { const g = group(pill(.17, .62, shirt, 0, -.42, 0), ball(.16, skin, 0, -.94, .02)); g.position.set(s * .74, -1.12, .02); return g; });
   const legs = [-1, 1].map((s) => group(pill(.2, .24, INK, s * .27, -2.52, .02), ball(.2, WHITE, s * .28, -2.78, .12, 1, .55, 1.5)));
   return {
-    top, all: group(top, body, neck, collar, ...arms, ...legs), body,
+    top, all: group(top, body, neck, collar, ...arms, ...legs), body, arms, legs, hair, fringe,
     pose(p, a) {
       eye.pose(p); const smile = p[7], o = p[8] * .4, w = .23 * p[9], c = smile * .17;
       for (let i = 0; i <= N; i++) {
@@ -108,7 +108,8 @@ function hidden() {
   };
 }
 
-const star = (r, depth) => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2, d = i % 2 ? r * .46 : r; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); } return new T.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3 }); };
+export { ball, bird, box, group, mat, mesh, person, pill, ring };
+export const star = (r, depth) => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2, d = i % 2 ? r * .46 : r; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); } return new T.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3 }); };
 /** What each agent wears. `head` moves with the head and `chest` with the body. */
 const WEAR = {
   guide: () => { const s = mat(0x5b93e0), a = ring(.52, .11, s); a.rotation.x = Math.PI / 2 - .12; a.scale.z = .8; a.position.y = -.76; const t1 = box(.2, .55, .07, s, -.1, -1.12, .74), t2 = box(.2, .42, .07, s, .12, -1.06, .75); t1.rotation.set(-.22, 0, -.18); t2.rotation.set(-.22, 0, .3); return { chest: [a, t1, t2] }; },
