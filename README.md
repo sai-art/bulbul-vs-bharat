@@ -15,7 +15,7 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 1. Open https://bulbul-vs-bharat.vercel.app. It opens in your phone's language if the game has it, otherwise in English. **Change language** is at the top.
 2. Tap the five faces. The AI says the same words in five feelings.
 3. Tap **Teach the bulbul**. Hear three voices, pick the one that fits the feeling, and see what other people picked. Five feelings, about two minutes.
-4. Tap **Play**. Hear a voice, pick the feeling, then say: real person or AI?
+4. Tap **Play** and open **[Mango Heist](https://bulbul-vs-bharat.vercel.app/#play=heist)**. Run while the gardener sounds happy. Stop when his voice turns angry. **Guess the feeling** is on the same page.
 5. Open the **[Acting Battle](https://bulbul-vs-bharat.vercel.app/#battle)**: say one line happy, then sad, and see whose voice moves more, yours or the AI's.
 6. Open the **[Feeling Coach](https://bulbul-vs-bharat.vercel.app/#coach)**: type any line, hear it three ways without labels, and pick the best.
 7. Open the **[Agent Team](https://bulbul-vs-bharat.vercel.app/#team)** and give it a party to plan.
@@ -41,6 +41,23 @@ Finding out that a voice is weak is only half of the work. This part finds the f
 - Links open in a language: `/#teach=te`, `/#teach=hi`.
 
 **Limits.** One line and one AI voice for each language, so a recipe is a lead and not a law. Visitors choose to take part, and a visitor is recognised only by a random number kept in the browser.
+
+## Games you play by ear
+
+Four small 3D games in which **the feeling in the AI voice is the only clue**. Reading the words does not help.
+
+| Mango Heist | Gully Cricket | Who Took the Laddu? | Blindfold |
+| --- | --- | --- | --- |
+| <img src="public/games/heist.jpg" width="200" alt="A bulbul runs up a garden path towards a mango tree while a gardener stands with his back turned"> | <img src="public/games/cricket.jpg" width="200" alt="A bulbul with a bat waits for a red ball in a narrow lane"> | <img src="public/games/laddu.jpg" width="200" alt="Three birds behind a plate of laddus. The one in front holds a laddu"> | <img src="public/games/dark.jpg" width="200" alt="A bulbul found in a dark garden"> |
+| Run while the gardener sounds happy. Freeze when he turns angry. | Before each ball the bowler speaks. Angry is fast, happy is medium, sad is slow. | Every bird says the same sentence. One of them is scared. | Turn until the happy voice is loudest. Later an angry voice tries to trick you. |
+
+- **They measure something.** Mango Heist counts the time from the first angry sound until the player stops. The results page shows the middle value for a language after 10 times. It includes the time a finger needs to move, so it compares languages and voices, not reflexes.
+- **They feed the recipe book.** A player who loses the last life can win one back, once in each run, by teaching the bulbul one feeling.
+- **Scores are kept fair on the server.** Each run gives one score, and a score that is too high for the time played is refused. The daily board starts again at midnight in India. It is a board for fun: someone who changes the page's code can still cheat a little.
+- **Language teams.** Every run adds points for the language it was played in.
+- **Prism** checks a nickname before anyone sees it.
+- Code: [`lib/arcade.js`](lib/arcade.js) for voices, scores and boards, [`public/games.js`](public/games.js) for the shell, [`public/world.js`](public/world.js) for the 3D world, and one `public/game-*.js` file for each game. The 3D models are drawn in code. The sound is played with the Web Audio API, so its timing and direction are exact.
+- Links open one game in one language: `/#play=cricket.hi`.
 
 ## What it does
 
@@ -128,14 +145,14 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 
 | Product | Its job here | Code | Without it |
 | --- | --- | --- | --- |
-| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents, and says a visitor's line three ways in the Feeling Coach | `perform`, `speakReply`, `coachTake` | No AI player |
+| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents, is the only clue in the four 3D games, and says a visitor's line three ways in the Feeling Coach | `perform`, `speakReply`, `coachTake` | No AI player |
 | Saaras v4 | Hears what a player recorded, writes down every AI clip for the voice check-up, and checks that each dubbed guide is in the right language | `hear` | Anyone could publish any audio |
 | Dictate | Turns speech to an agent into clean text | `dictate` | Agents would answer half-finished sentences |
 | Voice Agents | Runs the live calls: listens, answers and speaks | `ticket` in [`lib/live.js`](lib/live.js), [`public/live.js`](public/live.js) | There would be no live call |
 | Document AI | Reads a photo of a page, so an agent can answer from it | `readPage` | Visitors would have to type the page |
 | Token Factory (`gemma4`) | A second, separate model checks facts and quizzes before they are shown | `secondCheck` | One model would mark its own work |
 | Content Studio dubbing | One host voice explains the game in ten Indian languages. Recorded once, dubbed once, then kept | `startDub`, `dubResults` | New players who cannot read would get no help |
-| Sarvam Prism | Checks that the right line was said, and rejects lines whose words give the feeling away. Checks every message to an agent | `saidTheLine`, `wordsGiveAway`, `guard` | We would measure the words, not the voice |
+| Sarvam Prism | Checks that the right line was said, and rejects lines whose words give the feeling away. Checks every message to an agent and every nickname | `saidTheLine`, `wordsGiveAway`, `guard`, `niceName` | We would measure the words, not the voice |
 | Sarvam Translate | Writes the "How it works" page in ten languages, and turns each line back into English as a check | `translate` | We could not check lines we do not read |
 | Sarvam 105B | Writes the agents' replies. Explains the results using only numbers we counted | `converse`, `writeReport` | No agents, and results would be charts alone |
 
@@ -212,7 +229,7 @@ In Bengali, players also hear professional actors from [SUBESCO](https://doi.org
 
 ## Privacy
 
-Players confirm that they are 18 or older and agree before sending a recording. Recordings are stored without names, sent to Sarvam to check the words, and can be deleted by the person who made them. What visitors say or photograph for an agent goes to Sarvam for an answer and is not stored by us. A scrambled network address is kept for one hour to stop abuse.
+A nickname on the daily scoreboard is optional and is deleted after a week. The board is kept for two days. The scoreboard stores a scrambled form of the visitor's random number, not the number itself. Players confirm that they are 18 or older and agree before sending a recording. Recordings are stored without names, sent to Sarvam to check the words, and can be deleted by the person who made them. What visitors say or photograph for an agent goes to Sarvam for an answer and is not stored by us. A scrambled network address is kept for one hour to stop abuse.
 
 ## Run your own
 
