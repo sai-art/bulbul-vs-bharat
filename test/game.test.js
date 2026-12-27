@@ -447,7 +447,7 @@ test('AI voices may be cached for everyone, a person\'s recording may not', asyn
 
 test('Say it with feeling carries a line into the chosen language, speaks it and stores no words', async () => {
   calls.length = 0; const ask = (o) => send('/api/agent', { do: 'say', session: sid(), text: 'I love you', lang: 'te', ...o }), [code, r] = await ask({});
-  assert.equal(code, 200); assert.match(r.text, /^te-IN I love you/); assert.equal(r.feeling, 'happy'); assert.ok(r.audio.length > 1000);
+  assert.equal(code, 200); assert.match(r.text, /I love you/); assert.equal(r.feeling, 'happy'); assert.ok(r.audio.length > 1000);
   const moved = calls.find((c) => c.path === '/translate').body; assert.equal(moved.model, 'mayura:v1'); assert.equal(moved.source_language_code, 'auto');
   const spoken = calls.filter((c) => c.path === '/text-to-speech'); assert.equal(spoken.length, 1); assert.match(spoken[0].body.text, /^<happy>/);
   assert.equal((await ask({ lang: 'hinglish', feeling: 'sad' }))[1].feeling, 'sad'); assert.equal(calls.filter((c) => c.path === '/translate').at(-1).body.mode, 'code-mixed');
@@ -475,4 +475,12 @@ test('the owner sees visitors and games, and visitors are counted without a list
 });
 test('the leaderboard shows every game at once', async () => {
   const [code, b] = await send('/api/stats?leaders=1&session=' + sid()); assert.equal(code, 200); assert.ok(b.games.heist && b.games.daily); assert.equal(b.games.heist.place, null);
+});
+test('a line that the translator leaves in English is tried again, and a line already in the language is kept', async () => {
+  const ask = (text, lang) => send('/api/agent', { do: 'say', session: sid(), text, lang }).then((x) => x[1].text), tried = () => calls.filter((c) => c.path === '/translate').map((c) => `${c.body.source_language_code} ${c.body.mode}`);
+  mock.moved = (b) => (b.mode === 'formal' ? 'मैं तुमसे प्यार करता हूँ' : b.input);
+  try {
+    calls.length = 0; assert.equal(await ask('I love you', 'hi'), 'मैं तुमसे प्यार करता हूँ'); assert.deepEqual(tried(), ['auto modern-colloquial', 'en-IN formal']);
+    calls.length = 0; assert.equal(await ask('నువ్వంటే నాకు ఇష్టం', 'te'), 'నువ్వంటే నాకు ఇష్టం'); assert.deepEqual(tried(), []);
+  } finally { mock.moved = null; }
 });

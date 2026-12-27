@@ -15,6 +15,7 @@ export function installMock() {
     calls.push({ path, body, headers: init.headers });
     const ok = (o) => new Response(JSON.stringify(o), { status: 200 });
     if (path === '/text-to-speech') return ok({ audios: [tone(1.2, 180 + 60 * (body.text.charCodeAt(1) % 5)).toString('base64')] });
+    if (path === '/translate' && mock.moved) return ok({ translated_text: mock.moved(body) });
     if (path === '/translate') return ok({ translated_text: `[${body.target_language_code}] ${body.input}` });
     if (path === '/v2/chat/completions' && body.model === 'gemma4') return ok({ choices: [{ message: { content: mock.check.length > 1 ? mock.check.shift() : mock.check[0] } }] });
     if (path === '/v2/dictate') { if (mock.noDictate) return new Response('{}', { status: 500 }); return ok({ text: mock.transcript ?? 'mock words' }); }
