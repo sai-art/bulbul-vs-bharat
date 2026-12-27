@@ -440,3 +440,7 @@ test('nothing is sent to the database when there is nothing to ask', async () =>
   const real = globalThis.fetch; let asked = 0; Object.assign(process.env, { KV_REST_API_URL: 'https://db.test', KV_REST_API_TOKEN: 't' }); globalThis.fetch = async () => { asked++; return new Response('{}', { status: 400 }); };
   try { assert.deepEqual(await many([]), []); assert.equal(asked, 0); } finally { globalThis.fetch = real; delete process.env.KV_REST_API_URL; delete process.env.KV_REST_API_TOKEN; }
 });
+test('AI voices may be cached for everyone, a person\'s recording may not', async () => {
+  const cache = async (id) => (await fetch(`${base}/api/audio?id=${id}`)).headers.get('cache-control'), [, d] = await send(`/api/round?game=chai&lang=ta&session=${sid()}`), id = 'abcdef0123456789';
+  assert.match(await cache(d.voices.sad[0]), /^public/); await many([['SET', `audio:${id}`, 'AAAA'], ['SET', `clip:${id}`, JSON.stringify({ id, src: 'human' })]]); assert.match(await cache(id), /^private/);
+});
