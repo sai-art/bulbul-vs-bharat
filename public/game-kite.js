@@ -17,14 +17,14 @@ export default function fly(k) {
   const line = Array.from({ length: 18 }, () => { const o = box(.03, .03, 1, 0xffffff, 0, 0, 0, .005); o.castShadow = false; s.add(o); return o; }), haze = Array.from({ length: 7 }, (_, i) => { const c = cloud(.7 + (i % 3) * .3); c.position.set(-9 + i * 4, 7.6 + (i % 2) * 1.3, -14 - i); s.add(c); return c; });
   const bank = [HIGH, LOW].map((y) => { const g = group(cloud(1.25), cloud(1.05), cloud(1)); g.children.forEach((c, i) => c.position.set([-.7, .8, .1][i], [.1, -.1, .55][i], [.9, 1, .7][i])); g.y = y; g.visible = false; s.add(g); return g; });
   const foe = [kite(0x5b3fc4, 0x16243b, .95), kite(0x2458c5, 0x16243b, .8)], stars = Array.from({ length: 3 }, () => mesh(star(.24, .08), mat(0xffc52e, { emissive: 0x7a4c00, emissiveIntensity: .4, roughness: .3 }))), foes = group(...foe); foe[1].position.set(1, .5, -.3); foes.visible = false; s.add(foes, ...stars); stars.forEach((o) => { o.visible = false; });
-  let y = MID, vy = 0, up = false, gate = 0, x = 99, speed = 3.4, high = true, state = 'wait', at = .8, talk = null, row = 0, hurt = 0, last = null, gone = 1; const X = .2, t0 = performance.now();
+  let y = MID, vy = 0, up = false, gate = 0, x = 99, speed = 3.4, high = true, state = 'wait', at = .8, talk = null, row = 0, hurt = 0, gone = 1; const X = .2, t0 = performance.now();
   k.button('run', `<span>${k.t('gmFly')}</span>`, [' ', 'ArrowUp', 'Enter'], () => { up = true; k.sfx('flap', .22); }, () => { up = false; }); k.on(k.canvas, 'pointerdown', (e) => { e.preventDefault(); if (!k.held()) up = true; }); k.on(window, 'pointerup', () => { up = false; });
   function next() {
-    gate++; speed = Math.min(6.4, 3.5 + gate * .15); high = Math.random() < .5; const e = high ? 'happy' : 'fear', list = k.voices[e], c = k.any(list.length > 1 ? list.filter((v) => v !== last) : list); last = c; talk = k.only(c); pal.level = () => talk?.level() || 0;
+    gate++; speed = Math.min(6.4, 3.5 + gate * .15); high = k.rand() < .5; const e = high ? 'happy' : 'fear', list = k.voices[e], c = k.any(list); talk = k.only(c); pal.level = () => talk?.level() || 0;
     const time = Math.max(c.end * .8, c.onset + .6) + Math.max(1.15, 2.3 - gate * .07); x = X + time * speed; state = 'come'; gone = 0; bank.forEach((b) => { b.visible = true; b.scale.setScalar(1); }); foes.visible = false; foes.position.y = high ? LOW : HIGH; stars.forEach((o) => { o.visible = false; });
   }
   async function pass() {
-    const ok = high ? y > MID : y < MID; state = 'wait'; at = Math.max(.4, .9 - gate * .03);
+    const ok = high ? y > MID : y < MID; k.cue(high ? 'happy' : 'fear', ok); state = 'wait'; at = Math.max(.4, .9 - gate * .03);
     if (ok) { row++; k.add(3); k.FX.pick(); k.toast(row % 5 ? '+3' : '+8', 'good'); if (row % 5 === 0) { k.add(5); k.FX.good(); } w.pop(X, y, .2, [0xffc52e, 0xffe58a, 0xffffff], 10); stars.forEach((o) => { o.visible = false; }); pal.feeling = 'happy'; setTimeout(() => { pal.feeling = 'still'; }, 700); return; }
     row = 0; state = 'cut'; hurt = 1; k.FX.bad(); k.sfx('snap', .7); w.shake = .8; navigator.vibrate?.(80); pal.feeling = 'sad'; k.toast(k.words('gmLost'), 'bad'); await k.wait(1500); if (!(await k.miss())) return; hurt = 0; y = MID; vy = 0; pal.feeling = 'still'; state = 'wait'; at = .5;
   }

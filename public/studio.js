@@ -19,7 +19,7 @@ export function studio(x) {
 
   // ---- Acting Battle. Both recordings are measured on the phone, and go to the server only if the player puts them in the game.
   async function battle(rival) {
-    x.nav('act'); x.view(() => battle()); show(`<p>${t('loading')}</p>`); actor.set('person', 'still'); paint(null);
+    x.nav('act'); x.view(() => battle(), 'battle'); show(`<p>${t('loading')}</p>`); actor.set('person', 'still'); paint(null);
     const here = x.screen(); let b;
     try { b = await api(`line?battle=1&lang=${x.lang()}${rival ? `&line=${encodeURIComponent(rival.line)}` : ''}`); }
     catch (e) { if (here !== x.screen()) return; fail(e); $('#main').insertAdjacentHTML('beforeend', picker()); $('#lang').value = x.lang(); $('#lang').onchange = (ev) => { x.setLang(ev.target.value); battle(); }; return; }
@@ -88,7 +88,7 @@ export function studio(x) {
   // ---- Feeling Coach
   function coach(typed = '', chosen = '') {
     if (typeof typed !== 'string') typed = '';
-    x.nav('agents'); x.view(() => coach($('#cl')?.value || typed, chosen));
+    x.nav('agents'); x.view(() => coach($('#cl')?.value || typed, chosen), 'coach');
     show(`<h1>${t('coT')}</h1><p class="lead">${t('coL')}</p><form id="form"><label for="cl">${t('coI')}</label><textarea class="field" id="cl" maxlength="120" minlength="3" rows="2" required>${esc(typed || words('coX'))}</textarea>
       <p class="lab" id="cf">${t('feeling')}</p><div class="faces" role="group" aria-labelledby="cf">${FEELINGS.map((e) => `<button type="button" data-e="${e}" aria-pressed="false">${face(e)}${feel2(e)}</button>`).join('')}</div><button class="go">${t('coM')}</button></form>${picker()}`);
     const pick = (e) => { chosen = e; $('.faces').classList.add('picked'); $$('[data-e]').forEach((o) => o.setAttribute('aria-pressed', o.dataset.e === e)); actor.set('bulbul', e, `A bulbul bird looking ${NAMES[e].toLowerCase()}`); paint(e); };

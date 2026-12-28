@@ -14,9 +14,8 @@ export default function cricket(k) {
   const crowd = [0xe8a33d, 0x4c8c6b, 0x8d5bb5, 0x3f86c9].map((c, i) => { const b = new Being('bird', .24, { coat: c }); b.g.position.set((i % 2 ? 1 : -1) * 2.5, 0, -7 + i * 2.1); b.g.rotation.y = (i % 2 ? -1 : 1) * .9; s.add(b.g); return b; });
   const shot = ball(.13, mat(0xd22f2a, { roughness: .45 }), 0, 1.4, -8), ringed = mesh(new T.TorusGeometry(.42, .025, 10, 40), new T.MeshBasicMaterial({ color: 0xffffff })); ringed.castShadow = false; shot.visible = ringed.visible = false; s.add(shot, ringed);
   let n = 0, state = 'wait', at = 0, pace = 1, feeling = 'happy', talk = null, swung = null, swing = 0, fly = null, bag = [], cheer = 0;
-  const pick = () => { if (!bag.length) bag = ['angry', 'happy', 'sad', ...(n > 5 ? ['angry', 'sad'] : [])].filter((e) => k.voices[e]?.length).map((e) => [Math.random(), e]).sort((a, b) => a[0] - b[0]).map(([, e]) => e); return bag.pop(); };
-  // No clip comes twice in a row.
-  let last = null; const fresh = (e) => { const list = k.voices[e], c = k.any(list.length > 1 ? list.filter((v) => v !== last) : list); last = c; return c; };
+  const pick = () => { if (!bag.length) bag = ['angry', 'happy', 'sad', ...(n > 5 ? ['angry', 'sad'] : [])].filter((e) => k.voices[e]?.length).map((e) => [k.rand(), e]).sort((a, b) => a[0] - b[0]).map(([, e]) => e); return bag.pop(); };
+  const fresh = (e) => k.any(k.voices[e]);
   function bowl() { n++; feeling = pick(); pace = PACE[feeling] * Math.max(.74, 1 - n * .012); talk = k.only(fresh(feeling)); bowler.level = () => talk?.level() || 0; state = 'talk'; swung = null; fly = null; shot.visible = false; shot.material.transparent = true; shot.material.opacity = 1; mine.rotation.x = 0; bowler.feeling = 'still'; }
   const hit = k.button('hit', `<span>${k.t('gmHit')}</span>`, [' ', 'Enter', 'ArrowUp'], () => { if (swung !== null || state === 'over') return; swing = 1; if (state !== 'ball') { if (state === 'run') swung = 9; return; } swung = at - pace; judge(); }); k.on(k.canvas, 'pointerdown', (e) => { e.preventDefault(); hit.press(); });
   async function judge() {

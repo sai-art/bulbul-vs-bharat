@@ -17,7 +17,7 @@ export default function chai(k) {
   const draw = () => { row.innerHTML = slots.slice(0, n).map((q) => `<button class="bigpad" data-s="${q.i}">${q.i + 1}</button>`).join(''); row.querySelectorAll('button').forEach((b) => { b.onclick = () => serve(Number(b.dataset.s)); }); }; draw();
   function paper() { const g = group(box(1.75, 1.2, .04, 0xf7f3e8, 0, 0, 0, .01), box(1.3, .16, .02, 0x2b2d36, 0, .4, .03, .005)); for (let i = 0; i < 8; i++) g.add(box(.6, .045, .02, 0xa9adb8, i % 2 ? .36 : -.36, .18 - Math.floor(i / 2) * .15, .03, .003)); return g; }
   function come(slot) {
-    const kinds = ['angry', 'sad', 'happy'].filter((e) => k.voices[e]?.length), here = slots.filter((q) => q.who).map((q) => q.who.mood), fresh = kinds.filter((e) => !here.includes(e)), mood = k.any(fresh.length && Math.random() < .75 ? fresh : kinds), a = Math.floor(Math.random() * 99);
+    const kinds = ['angry', 'sad', 'happy'].filter((e) => k.voices[e]?.length), here = slots.filter((q) => q.who).map((q) => q.who.mood), fresh = kinds.filter((e) => !here.includes(e)), mood = k.any(fresh.length && k.rand() < .75 ? fresh : kinds), a = Math.floor(k.rand() * 99);
     const b = new Being('person', .66, { shirtTone: SHIRT[a % 6], collarTone: SHIRT[(a + 2) % 6], skinTone: SKIN[a % 4], hairTone: HAIR[a % 5 % 4] }), p = paper(); p.position.set(0, -.02, 1.02); b.m.all.add(p); b.paper = p; b.g.position.set((slot.i % 2 ? 1 : -1) * 9, .1, .7); s.add(b.g); slot.who = { b, mood, left: Infinity, full: 1, spoke: false, state: 'walk' }; queue.push(slot); k.sfx('paper', .35);
   }
   /** One voice at a time. The clock of a customer starts when the order has been said. */

@@ -4,6 +4,7 @@ import { addStudioWords } from './studio-words.js';
 import { addTeachWords } from './teach-words.js';
 import { addGameWords } from './game-words.js';
 import { addHomeWords } from './home-words.js';
+import { addArenaWords } from './arena-words.js';
 // Names shown to players. Order of the feelings: happy, sad, angry, fear, confused.
 export const FEELINGS = ['happy', 'sad', 'angry', 'fear', 'confused'];
 export const LANGUAGES = {
@@ -174,4 +175,4 @@ const MORE = {
   od: ['ଶୁଣନ୍ତୁ', 'ଅନୁମାନ କରନ୍ତୁ', 'ଜାଣନ୍ତୁ', 'ଆପଣ କେତେ ନିଶ୍ଚିତ?', 'ପୂରା ନିଶ୍ଚିତ', 'କେବଳ ଅନୁମାନ', 'ସ୍ୱର ସ୍ୱାଭାବିକ ଲାଗିଲା କି?', 'ପ୍ରତି ଶବ୍ଦ ସ୍ପଷ୍ଟ ଓ ଠିକ୍ ଥିଲା କି?', 'ଜୋର ଓ ବିରାମ ଠିକ୍ ଲାଗିଲା କି?', 'ହଁ', 'କିଛିଟା', 'ନା', 'ଛାଡ଼ି ଉତ୍ତର ଦେଖାନ୍ତୁ', 'କାହିଁକି AI ପରି ଲାଗିଲା?', 'ଯନ୍ତ୍ର ପରି ସ୍ୱର', 'ଭାବନା ସତ ଲାଗିଲା ନାହିଁ', 'ଅଦ୍ଭୁତ ବିରାମ', 'ଅଦ୍ଭୁତ ଉଚ୍ଚାରଣ', 'ଭୁଲ୍ ଶବ୍ଦରେ ଜୋର', 'ବହୁତ ଅଧିକ ନିଖୁଣ', 'ଅନ୍ୟ କାରଣ', 'ଚାହିଁଲେ ଅଧିକ ଲେଖନ୍ତୁ', 'ପଠାନ୍ତୁ', 'ଧନ୍ୟବାଦ। ଆପଣଙ୍କ ଉତ୍ତର ଯୋଡ଼ା ହେଲା।']
 };
 for (const [l, words] of Object.entries(MORE)) KEYS.forEach((k, i) => { UI[l][k] = words[i]; });
-addAgentWords(UI); addStudioWords(UI); addLiveWords(UI); addTeachWords(UI); addGameWords(UI); addHomeWords(UI);
+addAgentWords(UI); addStudioWords(UI); addLiveWords(UI); addTeachWords(UI); addGameWords(UI); addHomeWords(UI); addArenaWords(UI);

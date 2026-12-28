@@ -58,7 +58,7 @@ export function agentFactory(x) {
 
   function talk(agent, own) {
     const team = agent === 'team', start = agent; if (team) agent = 'guide';
-    nav('agents'); x.view(() => talk(start, own));
+    nav('agents'); x.view(() => talk(start, own), 'talk');
     const title = own ? esc(own.name) : team ? t('tmT') : t('a_' + agent);
     show(`<button class="link back" id="back">← ${t('agAll')}</button><h2 class="who">${title}</h2><div id="log" aria-live="polite">${own ? `<p class="note">${esc(own.job)}</p>` : `${team ? `<p class="note">${t('tmL')}</p>` : ''}<button class="ask" id="ask">${t(team ? 'tmX' : 'q_' + agent)}</button>`}</div>
       <form id="say"><input id="msg" maxlength="300" autocomplete="off" placeholder="${t('agType')}" aria-label="${t('agType')}"><button type="button" id="mic" aria-label="${t('agTalk')}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>${t('agTalk')}</span></button><button id="sendMsg">${t('sendWhy')}</button></form>${READS.includes(agent) ? `<label class="quiet photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3.2L9 5h6l1.8 2.5H20A1.5 1.5 0 0 1 21.5 9v9.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 4 7.5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="13.3" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>${t('agPhoto')}<input type="file" id="photo" accept="image/*"></label><p class="note small">${t('agCare')}</p>` : ''}

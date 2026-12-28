@@ -12,7 +12,7 @@ export function live(x) {
   /** `agent` is one of our agents for a plain live talk. Without it, the bulbul hides a mood. */
   function call(agent = '') {
     if (typeof agent !== 'string') agent = '';
-    hang(); sound.stop(); x.nav('agents'); x.view(() => call(agent));
+    hang(); sound.stop(); x.nav('agents'); x.view(() => call(agent), 'call');
     show(`<h1>${agent ? t('a_' + agent) : t('clT')}</h1><p class="lead">${agent ? t('clN') : t('clL')}</p><label class="check"><input type="checkbox" id="adult"><span>${two('adult')}</span></label><button class="go" id="ring" disabled>${t('clB')}</button><p class="note">${t('clR')}</p>${picker()}`);
     actor.set('bulbul', agent ? 'happy' : 'still', 'A bulbul bird, waiting for your call', agent); paint(agent ? 'happy' : null);
     $('#lang').value = x.lang(); $('#lang').onchange = (e) => { x.setLang(e.target.value); call(agent); };

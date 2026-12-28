@@ -1,6 +1,6 @@
 // Keeps the game usable on weak internet. Pages and code always come fresh from the network when there is one, so an update
 // reaches everyone at once. Big files that never change, and AI voices that were already played, come from the phone.
-const SHELL = 'shell-1', FILES = 'files-1', VOICES = 'voices-1', KEEP = [SHELL, FILES, VOICES], MOST = 160;
+const SHELL = 'shell-1', FILES = 'files-2', VOICES = 'voices-1', KEEP = [SHELL, FILES, VOICES], MOST = 160;
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then((c) => c.add('/')).catch(() => {})); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 

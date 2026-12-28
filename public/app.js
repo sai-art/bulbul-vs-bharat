@@ -22,7 +22,8 @@ const known = (l) => (Object.hasOwn(LANGUAGES, l || '') ? l : null);
 // First visit: the phone's own language if the game has it, otherwise English. The language button is on every screen.
 const mine = () => (navigator.languages || []).map((l) => l.slice(0, 2).toLowerCase().replace(/^or$/, 'od')).find(known);
 let lang = known(box.get('lang', '')) || mine() || 'en';
-let view = () => home(); // what to open again after the language changes
+let view = () => home(), key = home; // what to open again after the language changes, and the name of that screen
+const look = (f, name = f) => { view = f; key = name; };
 const ui = () => LANGUAGES[lang].ui || lang;
 const t = (k) => esc(UI[ui()][k]);
 /** The player's language, with small English beneath for people who speak a language but do not read it. */
@@ -60,13 +61,26 @@ function pickLang() {
   const d = $('#langBox'), order = Object.entries(LANGUAGES).sort((a, b) => (b[0] === 'en') - (a[0] === 'en') || Boolean(a[1].ui) - Boolean(b[1].ui));
   $('#langT').innerHTML = two('lang');
   $('#langList').innerHTML = order.map(([k, v]) => `<button data-pick="${k}" aria-pressed="${k === lang}" ${open(k) ? '' : 'disabled'}>${v.name}${v.name === v.english ? '' : `<small>${v.english}</small>`}</button>`).join('');
-  $$('[data-pick]', d).forEach((b) => { b.onclick = () => { d.close(); if (b.dataset.pick === lang) return; setLang(b.dataset.pick); view(); }; });
+  $$('[data-pick]', d).forEach((b) => { b.onclick = () => { d.close(); if (b.dataset.pick === lang) return; setLang(b.dataset.pick); trail.same = true; view(); }; });
   d.showModal(); $('[aria-pressed=true]', d)?.focus();
 }
 const setLang = (l) => { lang = l; box.set('lang', l); frame(); };
 
 function paint(feeling) { flood.classList.remove('on'); if (!feeling) return; flood.style.setProperty('--feel', COLOURS[feeling]); void flood.offsetWidth; flood.classList.add('on'); }
+// ---- the Back button. Every screen is one step, so Back goes to the screen before and not out of the game. Someone who came
+// through a friend's link lands on the first screen when they go back.
+const trail = { views: [], at: 0, shown: null, name: null, same: false, moving: false, hash: location.hash };
+function remember() {
+  if (trail.shown === view) return; const first = trail.shown === null, same = trail.same || trail.name === key; trail.shown = view; trail.name = key; trail.same = false;
+  if (trail.moving) { trail.moving = false; trail.views[trail.at] = view; return; }
+  if (first) { trail.views = [home]; history.replaceState({ at: 0 }, ''); if (key === home) { trail.hash = location.hash; return; } }
+  else if (same) { trail.views[trail.at] = view; if (!trail.landed) return; }
+  // A tapped link such as #about has already made its own step in the browser.
+  trail.at++; trail.views.length = trail.at; trail.views[trail.at] = view; history[trail.landed ? 'replaceState' : 'pushState']({ at: trail.at }, ''); trail.landed = false; trail.hash = location.hash;
+}
+addEventListener('popstate', (e) => { const at = e.state?.at; if (!Number.isInteger(at)) return; trail.hash = location.hash; if (at === trail.at) return; trail.at = at; trail.moving = true; $$('dialog[open]').forEach((d) => d.close()); if (!at && location.hash) history.replaceState(history.state, '', '/'); (trail.views[at] || home)(); });
 function show(html, staged = true) {
+  remember();
   screen++; games?.leave(); document.body.classList.remove('gaming'); clearInterval(stopHome); sound.stop(); actor.level = () => 0; bubble.hidden = true;
   document.body.classList.remove('talking', 'lesson'); document.body.classList.toggle('staged', staged); document.body.classList.toggle('home', html.startsWith('<div class="rowwrap"')); $('#show').hidden = !staged; main.innerHTML = html; scrollTo(0, 0);
 }
@@ -136,10 +150,10 @@ const example = async (l) => (examples[l] ||= await api('sample?lang=' + l));
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
 /** The first screen is a game: one line, three voices, three faces. It explains itself in the time it takes to tap once. */
 async function home() {
-  nav(''); view = home;
+  nav(''); look(home);
   show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button></div><h1><span>${t('hmH')}</span> <span>${t('head1')}</span></h1><p class="lead">${t('hmL')}</p>
     <div id="mini"><button class="go" id="mgo">${PLAY}${t('listen')}</button></div>
-    <section class="arc"><h2>${t('gmT')}</h2><div class="agents row">${games.tiles()}</div><button class="quiet" id="all">${t('gmMore')}</button></section>
+    <section class="arc"><h2>${t('gmT')}</h2>${games.star()}<div class="agents row">${games.tiles()}</div><button class="quiet" id="all">${t('gmMore')}</button></section>
     ${say.card()}
     <section class="second"><h2><span>${t('tcH1')}</span> <span>${t('tcH2')}</span></h2><p>${t('tcL')}</p><button class="quiet" id="tch">${t('tcT')}</button></section>
     <section class="meet"><h2>${t('agNew')}</h2><div class="agents row">${agents.strip(8)}</div><button class="quiet" id="ag">${t('agAll')}</button></section>
@@ -178,7 +192,7 @@ function speak(key, clip) { sound.stop(); sound.button = key; sound.audio.src = 
 const startGuess = () => { run = []; guess(); };
 const dots = () => `<div class="dots" role="img" aria-label="${run.length + 1} / 5">${[0, 1, 2, 3, 4].map((i) => `<i class="${i === run.length ? 'now' : ''}" ${run[i] ? `style="background:${COLOURS[run[i].emotion]}"` : ''}></i>`).join('')}</div>`;
 async function guess() {
-  nav('guess'); view = startGuess; show(`<p>${t('loading')}</p>`); actor.set('hidden', 'still', 'A hidden speaker'); paint(null);
+  nav('guess'); look(startGuess); show(`<p>${t('loading')}</p>`); actor.set('hidden', 'still', 'A hidden speaker'); paint(null);
   const here = screen; let r, clip;
   try {
     const q = new URLSearchParams({ lang, session, heard: [...heard].join(',') });
@@ -307,7 +321,7 @@ function recorder(btn, done) {
 }
 
 async function act() {
-  nav('act'); view = act; show(`<p>${t('loading')}</p>`); actor.set('person', 'still'); paint(null);
+  nav('act'); look(act); show(`<p>${t('loading')}</p>`); actor.set('person', 'still'); paint(null);
   const here = screen; let l;
   try { l = await api('line?lang=' + lang); } catch (e) { if (here === screen) fail(e, act); return; }
   if (here !== screen) return;
@@ -335,7 +349,7 @@ function sent({ id }, all = [id]) {
 async function erase(ids, then) { const mine = box.get('mine', []); try { for (const c of mine.filter((x) => ids.includes(x.id))) await api('delete', c); box.set('mine', mine.filter((x) => !ids.includes(x.id))); then(); } catch (e) { fail(e); } }
 
 async function map(which = 'all') {
-  nav('map'); view = () => map(which); show('<p>Counting guesses…</p>', false); const here = screen; let s;
+  nav('map'); look(() => map(which), 'map'); show('<p>Counting guesses…</p>', false); const here = screen; let s;
   try { s = await api('stats'); } catch (e) { if (here === screen) fail(e, () => map(which)); return; }
   if (here !== screen) return;
   const v = which === 'all' ? s.all : s.langs[which], pct = (x) => Math.round(x * 100), many = v.bulbul.n + v.human.n, need = s.minGuesses * 10;
@@ -354,7 +368,7 @@ async function map(which = 'all') {
   $('#lang').value = which; $('#lang').onchange = (e) => map(e.target.value); $('#g').onclick = startGuess; $('#tch').onclick = () => { if (which !== 'all' && open(which)) setLang(which); lessons.start(); };
 }
 async function about(english) {
-  nav(''); view = () => about(); const mine = box.get('mine', []); let own = {};
+  nav(''); look(() => about(), 'about'); const mine = box.get('mine', []); let own = {};
   if (!english && ui() !== 'en') { const here = screen; try { own = await api('ready?words=' + ui()); } catch { /* English is always there */ } if (here !== screen) return; }
   const p = (k) => `<p>${esc(own[k] || ABOUT[k])}</p>`;
   show(`<h1>How it works</h1>${own.a1 ? '<p class="note">Translated by Sarvam Translate. <button class="link" id="en">Read in English</button></p>' : ''}${p('a1')}${p('a2')}${p('a3')}
@@ -369,26 +383,26 @@ async function about(english) {
     <p>In the <a href="#battle">Acting Battle</a>, your phone measures your two recordings with our own code. They leave your phone only if you put them in the game. In the <a href="#coach">Feeling Coach</a>, <b>Prism</b> checks your line, <b>Sarvam’s latest TTS model</b> says it three ways, and <b>Saaras</b> hears whether every word survived. Your line is not stored.</p>
     ${mine.length ? `<button class="quiet" id="d">${t('del')} (${mine.length})</button>` : ''}<button class="go" id="g">${t('play')}</button>`, false);
   if ($('#en')) $('#en').onclick = () => about(true);
-  if (mine.length) $('#d').onclick = () => erase(mine.map((x) => x.id), about); $('#g').onclick = () => { history.replaceState(null, '', '/'); startGuess(); };
+  if (mine.length) $('#d').onclick = () => erase(mine.map((x) => x.id), about); $('#g').onclick = () => { history.replaceState(history.state, '', '/'); startGuess(); };
 }
 const agents = agentFactory({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, box, session, fail, burst, share, envelope, toWav, base64, calm, ui, pickLang,
-  lang: () => lang, screen: () => screen, view: (f) => { view = f; }, locale: () => ({ od: 'or' }[ui()] || ui()) + '-IN', play: () => startGuess(), record: () => act(), results: () => map(), call: (a) => phone.call(a) });
+  lang: () => lang, screen: () => screen, view: look, locale: () => ({ od: 'or' }[ui()] || ui()) + '-IN', play: () => startGuess(), record: () => act(), results: () => map(), call: (a) => phone.call(a) });
 const rooms = studio({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, playBtn, box, session, fail, burst, share, envelope, recorder, base64, calm, ui, feel, feel2, picker, setLang, sent, NAMES, linkNumbers,
-  lang: () => lang, screen: () => screen, view: (f) => { view = f; }, known: (ids) => { ids.forEach((id) => heard.add(id)); box.set('heard', [...heard].slice(-80)); } });
+  lang: () => lang, screen: () => screen, view: look, known: (ids) => { ids.forEach((id) => heard.add(id)); box.set('heard', [...heard].slice(-80)); } });
 const lessons = teacher({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, playBtn, session, fail, burst, ui, feel, picker, setLang, NAMES,
-  lang: () => lang, screen: () => screen, view: (f) => { view = f; }, results: (l) => map(l), play: () => startGuess() });
-games = arcade({ $, $$, esc, t, show, nav, api, sound, session, box, fail, feel, burst, calm, ui, setLang,
-  lang: () => lang, screen: () => screen, view: (f) => { view = f; }, guess: () => startGuess(), battle: () => rooms.battle(), toWav, base64, notice: (k) => linkNumbers(two('n_' + k)) });
+  lang: () => lang, screen: () => screen, view: look, results: (l) => map(l), play: () => startGuess() });
+games = arcade({ $, $$, esc, t, show, nav, api, sound, session, box, fail, feel, burst, calm, ui, setLang, tell, share,
+  lang: () => lang, screen: () => screen, view: look, guess: () => startGuess(), battle: () => rooms.battle(), toWav, base64, notice: (k) => linkNumbers(two('n_' + k)) });
 const say = sayIt({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, playBtn, session, fail, burst, share, envelope, calm, ui, feel, feel2, linkNumbers, coach: () => rooms.coach(),
-  lang: () => lang, screen: () => screen, view: (f) => { view = f; } });
-$$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(null, '', '/'); ({ teach: lessons.start, guess: games.hub, agents: agents.gallery, say: () => say.screen() })[b.dataset.go](); }; });
+  lang: () => lang, screen: () => screen, view: look });
+$$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(history.state, '', '/'); ({ teach: lessons.start, guess: games.hub, agents: agents.gallery, say: () => say.screen() })[b.dataset.go](); }; });
 const byHash = () => ({ '#about': about, '#agents': agents.gallery, '#games': games.hub, '#results': () => map(), '#leaders': games.best, '#battle': () => rooms.battle(), '#coach': () => rooms.coach(), '#team': () => agents.talk('team'), '#call': document.body.classList.contains('nocalls') ? agents.gallery : () => phone.call() })[location.hash] || agents.fromLink(location.hash) || rooms.fromLink(location.hash) || lessons.fromLink(location.hash) || games.fromLink(location.hash) || say.fromLink(location.hash);
 $('#show').onclick = () => { actor.poke(); navigator.vibrate?.(12); };
 setTimeout(() => enter3d(actor, $('#show'), agents.repaint), 350);
-addEventListener('hashchange', () => (byHash() ? byHash()() : home()));
-$('#topBtn').onclick = () => { if (location.hash) history.replaceState(null, '', '/'); games.best(); }; $('#langBtn').onclick = pickLang; $('#langShut').onclick = () => $('#langBox').close(); $('#langBox').onclick = (e) => { if (e.target.id === 'langBox') e.target.close(); };
+addEventListener('hashchange', () => { if (location.hash === trail.hash) return; trail.hash = location.hash; trail.landed = true; (byHash() || home)(); });
+$('#topBtn').onclick = () => { if (location.hash) history.replaceState(history.state, '', '/'); games.best(); }; $('#langBtn').onclick = pickLang; $('#langShut').onclick = () => $('#langBox').close(); $('#langBox').onclick = (e) => { if (e.target.id === 'langBox') e.target.close(); };
 $('#shut').onclick = () => $('#help').close(); $('#helpBtn').onclick = () => { $('#help').showModal(); $('#shut').focus(); }; $('#help').onclick = (e) => { if (e.target.id === 'help') e.target.close(); };
-const phone = live({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, session, fail, burst, share, ui, feel, feel2, picker, setLang, NAMES, lang: () => lang, screen: () => screen, view: (f) => { view = f; } });
+const phone = live({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, session, fail, burst, share, ui, feel, feel2, picker, setLang, NAMES, lang: () => lang, screen: () => screen, view: look });
 addEventListener('appinstalled', () => tell('install'));
 loadReady().then(() => { frame(); tell('open'); if (screen === 0) (byHash() || (challenge ? startGuess : home))(); });
 // Installed like an app, and kept working on weak internet. Not on a developer's own computer, where files change all the time.

@@ -72,6 +72,8 @@ export class World {
   fit() { const b = this.canvas.parentElement.getBoundingClientRect(); this.w = Math.max(2, b.width); this.h = Math.max(2, b.height); this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.fov = this.cam.aspect < .8 ? this.fov + 14 : this.fov; this.cam.updateProjectionMatrix(); }
   /** Where a point of the world is on the screen, in pixels. */
   spot(x, y, z) { const v = new T.Vector3(x, y, z).project(this.cam); return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h]; }
+  /** For a world larger than the view: the sky, the ground, the sun and the hills travel with the camera. */
+  follow(x, z) { this.dome.position.set(x, 0, z); this.floor.position.set(x, -.1, z); if (this.sun) { this.sunAt ||= this.sun.position.clone(); this.sun.position.set(this.sunAt.x + x, this.sunAt.y, this.sunAt.z + z); } (this.ridge ||= this.scene.children.filter((o) => o.material === this.hillsM).map((o) => [o, o.position.x, o.position.z])).forEach(([o, a, b]) => { o.position.x = a + x; o.position.z = b + z; }); }
   look(ex, ey, ez, ax, ay, az, rate = 0, dt = 1) { if (rate) { const k = 1 - Math.exp(-rate * dt); this.eye.x += (ex - this.eye.x) * k; this.eye.y += (ey - this.eye.y) * k; this.eye.z += (ez - this.eye.z) * k; this.aim.x += (ax - this.aim.x) * k; this.aim.y += (ay - this.aim.y) * k; this.aim.z += (az - this.aim.z) * k; } else { this.eye.set(ex, ey, ez); this.aim.set(ax, ay, az); } }
   run(step) {
     let last = performance.now(); this.step = step;
