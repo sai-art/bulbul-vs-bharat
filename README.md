@@ -238,6 +238,8 @@ Read on 26 December 2026. The [Results page](https://bulbul-vs-bharat.vercel.app
 
 **What it suggests for Sarvam:** the words are not the problem, the feeling is. The Telugu and mixed Hindi voices may need bolder acting, and the Tamil and Bengali voices may be overdoing it. This is a lead to test with listeners, not a conclusion.
 
+**Bugs and suggestions for Sarvam:** the issues we met in the voice, translation and API rules, with examples to repeat, are in [SARVAM-FEEDBACK.md](SARVAM-FEEDBACK.md).
+
 **What it does not show:** one voice was tested for each language, so a result may describe that voice. More movement is not always better. Actors said one sentence and the AI said three.
 
 To check the pitch code, we measured 20 clips again with a second method (YIN). The Tamil, Bengali and English ranges for that line came out at 17.5, 12.5 and 3.7 semitones. The code is [`lib/checkup.js`](lib/checkup.js), and it runs on known tones in the tests.
