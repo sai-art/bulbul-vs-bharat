@@ -5,9 +5,12 @@ import { stats } from '../lib/game.js';
 import { GAMES, board, cued, duels, feltIn, namedRight } from '../lib/arcade.js';
 import { leaders } from '../lib/metrics.js';
 import { handler, limit, sessionOf } from '../lib/http.js';
+import { quizPage } from '../lib/quiz.js';
 import { recipes } from '../lib/teach.js';
 
 export default handler('GET', async (req, res) => {
+  // With ?quiz=ABC234 it gives the public page of a live quiz. Every phone asks for the same page, so the network keeps it for a second.
+  if (req.query?.quiz) { const page = await quizPage(req.query.quiz); res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=1, stale-while-revalidate=2'); return page; }
   // With ?board=heist it gives today's leaderboard for one game, and the language teams.
   if (req.query?.leaders) { await limit(req, 'board', 6000); return leaders(Object.keys(GAMES), sessionOf(req.query.session)); }
   // With ?duels=ABCDE,FGHJK it gives the scores of those challenges.

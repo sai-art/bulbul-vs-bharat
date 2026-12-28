@@ -47,15 +47,15 @@ async function talk(req) {
   // Prism goes first. A message that needs care gets a fixed, checked notice and never reaches the writer.
   const notice = await guard(message, mine ? `${mine.name}: ${mine.job}` : AGENTS[agent].job, before.at(-1)?.text || '', page);
   if (notice !== 'ok') return { heard: message, notice };
-  const ask = { agent, lang, own: mine, now, past: before, message, page, team: req.body.team === true };
-  let reply = readReply(agent, await converse(ask), now) || readReply(agent, await converse(ask), now), checked = false;
+  const ask = { agent, lang, own: mine, now, past: before, message, page, team: req.body.team === true, worry: Number.isInteger(req.body.worry) ? req.body.worry : undefined };
+  const last = before.findLast((m) => !m.me)?.text || ''; let reply = readReply(agent, await converse(ask), now, last) || readReply(agent, await converse(ask), now, last), checked = false;
   if (!reply) throw new Error('Sarvam 105B gave no usable reply');
   if (CHECKED.includes(agent)) {
     const check = (r) => secondCheck({ message, page, reply: r, job: mine ? mine.job : agent }).catch((e) => { console.error(e.message); return null; });
     const first = await check(reply); checked = first?.ok === true;
     if (first?.ok === false) {
       // One corrected try. If the checker still objects, the extra (such as a quiz) is dropped and the reply is not marked as checked.
-      const again = readReply(agent, await converse({ ...ask, fix: first.problem }), now), second = again && (await check(again));
+      const again = readReply(agent, await converse({ ...ask, fix: first.problem }), now, last), second = again && (await check(again));
       checked = second?.ok === true; reply = again || reply; if (!checked) reply.action = null;
     }
   }
@@ -96,21 +96,26 @@ async function threeWays(req) {
 const START = { happy: 'asked', angry: 'asked', sad: 'bold', fear: 'bold', confused: 'asked' };
 /** Say it with feeling: one typed line, carried into a language and spoken. Nothing is stored. */
 async function say(req) {
-  const { lang, feeling } = req.body, text = cut(req.body.text, 120);
+  // exact: the bird says the words as they were typed. words: only the translation comes back, so the visitor can read and change it before anything is said.
+  const { lang, feeling, exact, words } = req.body, text = cut(req.body.text, exact || words ? 300 : 120);
   if (!goodLang(lang) || (feeling !== undefined && !EMOTIONS.includes(feeling))) throw new Stop(400, 'Choose a feeling and a language.');
   if (!/[\p{L}\p{N}]/u.test(text)) throw new Stop(400, 'Type something first.');
   await limit(req, 'say', 40);
   if (await one('GET', 'agents:off')) throw new Stop(503, 'The bulbul is resting for now. The games are still open.');
+  if (words) {
+    await dailyCap('saywords', 400, 'Today’s free translations are used up. Bulbul can still say your own words.'); const [notice, moved] = await Promise.all([guard(text, 'Translates one typed line for a friend. Lines from everyday life are ok.', ''), carry(text, lang)]);
+    if (notice === 'selfharm' || notice === 'emergency') return { notice }; if (notice === 'unsafe') throw new Stop(422, 'We cannot say this line. Try another one.'); return { text: cut(moved, 300) || text };
+  }
   const back = await dailyCap('say', perDay(), 'The bulbul has used up today’s free voices. Come back tomorrow. The games are still open.');
   const [notice, felt, moved] = await Promise.all([
     guard(text, 'Says one typed line aloud with a feeling, like an actor. Lines from everyday life are ok.', ''),
     feeling || feelingOf(text).catch((e) => { console.error(e.message); return 'happy'; }),
     // A line that is already in the chosen language is refused by the translator. Then the bird says it as it was typed.
-    carry(text, lang).catch((e) => { console.warn(e.message); return text; })
+    exact ? text : carry(text, lang).catch((e) => { console.warn(e.message); return text; })
   ]);
   if (notice === 'selfharm' || notice === 'emergency') { await back(); return { notice }; }
   if (notice === 'unsafe') { await back(); throw new Stop(422, 'We cannot say this line. Try another one.'); }
-  const line = cut(moved, 240) || text, recipe = (await how({ lang, feeling: felt })) || settings(lang, felt, START[felt]);
+  const line = exact ? text : cut(moved, 240) || text, recipe = (await how({ lang, feeling: felt })) || settings(lang, felt, START[felt]);
   const { wav } = prepare(await speakReply({ say: line, feeling: felt, lang, speaker: voiceFor(lang) }, recipe).catch(async (e) => { await back(); throw e; }));
   await many([['HINCRBY', 'saidit', `${lang}|${felt}`, 1], ...count('say')]);
   return { text: line, feeling: felt, audio: wav.toString('base64') };
