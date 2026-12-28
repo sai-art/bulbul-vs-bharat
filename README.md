@@ -26,9 +26,29 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 | --- | --- | --- |
 | <img src="public/demo/guess.png" width="230" alt="A hidden speaker and five faces to choose from"> | <img src="public/demo/reveal.png" width="230" alt="The answer: the feeling was angry and the speaker was AI"> | <img src="public/demo/act.png" width="230" alt="A line to say with a sad feeling, and a Start recording button"> |
 
+## Bulbul Live: create a quiz for a room full of people
+
+Create a quiz, show it on a big screen, and everyone answers on their own phone. People join with a QR code or a six-letter code. No sign-up.
+
+- **Eight kinds of question:** one right answer, true or false, hear the feeling, guess the number, poll, rating, word cloud, and open questions where everyone can vote for the answers they like.
+- **Bulbul reads the questions aloud**, in the language of the quiz.
+- **AI draft.** Give a topic or paste notes, and pick an age group or a team at work. **Sarvam 105B** writes five questions. A second model from **Token Factory** checks the marked answers and flags the ones it doubts. The host reads and edits everything before anyone else sees it.
+- **Prism** checks names, words and open answers before they appear on the big screen. The host can remove any of them.
+- **The server keeps the answers, the clock and the points.** A phone gets the right answer only after the host closes the question.
+- Results can be downloaded as a table. A quiz, its names and its answers are deleted after a day.
+- One quiz holds up to 50 people. We tested this with 50 simulated phones, not yet with 50 real people.
+
+## Kids Zone
+
+Learning games for ages 3–5, 6–8, 9–12 and 13–17: counting, money, number patterns, letters, picture words, words in a second language, and feelings. There are also listen-and-repeat words and two short stories with choices, in English, Hindi and Telugu. There is no microphone, chat, typing or sign-up, and no child's answer is sent or saved. The voices are fixed lines, made once and shared by everybody.
+
+## Take a Break
+
+One or two quiet minutes for grown-ups and teams: slow breathing, and three short thoughts before a meeting, after a hard call, to get focus back, or at the end of the day. It runs on the phone alone. Nothing is saved or shown to an employer. It is not medical help, and the page gives the free Tele-MANAS number.
+
 ## Say it with feeling
 
-Type any line, in any language, and pick the language to hear it in. **Prism** checks the line and picks the feeling that fits, **Mayura** carries it into everyday words of that language, and **Sarvam's latest TTS model** says it, in the way that people taught it in Teach the Bulbul. You can change the feeling, send the line on WhatsApp or make a video of the bird saying it. While you type, the bird already reacts: a small word list on the phone ([`public/react.js`](public/react.js)) moves its face, and the older voice stops. The line is not stored. Code: `say` in [`api/agent.js`](api/agent.js) and [`public/sayit.js`](public/sayit.js).
+**Say exactly this** speaks your line as you typed it and changes no word. **Say it in another language** shows the translation first, so you can change it before Bulbul says it. **Prism** checks the line and picks the feeling that fits, **Mayura** translates, and **Sarvam's latest TTS model** speaks. The typed line is not stored.
 
 ## Teach the Bulbul
 
@@ -269,6 +289,8 @@ In Bengali, players also hear professional actors from [SUBESCO](https://doi.org
 - The game's wording was written with AI help. Lines and wording still need a check by native speakers in most languages.
 
 ## Privacy
+
+The Kids Zone and Take a Break send nothing about the person: a request holds only a language and the name of a fixed line. A live quiz keeps the names and answers for one day.
 
 We count visits, languages, games and shares. Visitors are counted with a method that keeps no list of them. A nickname on the daily scoreboard is optional and is deleted after a week. The board is kept for two days. The scoreboard stores a scrambled form of the visitor's random number, not the number itself. Players confirm that they are 18 or older and agree before sending a recording. Recordings are stored without names, sent to Sarvam to check the words, and can be deleted by the person who made them. What visitors say or photograph for an agent goes to Sarvam for an answer and is not stored by us. A scrambled network address is kept for one hour to stop abuse.
 

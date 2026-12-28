@@ -82,6 +82,10 @@ The same line, voice and tag gave different lengths. "Okay, we will talk tomorro
 - **Prism noticed danger.** It marked "Someone is following me" as a possible emergency.
 - **Romanised typing works.** "naaku bhayam ga undi" became "I am scared." in English.
 
+## Mixed lines can lose words
+
+A player typed a line in Telugu mixed with English and got a shorter line back. When a line was already in the chosen language, asking for a translation could drop some of its words. Our game no longer sends such lines to the translator. Lines typed in English letters go to `/transliterate` instead. **Suggestion:** return a mixed line unchanged when it is already in the target language, or give a flag that says how much was kept.
+
 ## Limits
 
 - Nearly all guesses and picks are in English. One voice was tested for each language.
