@@ -1,4 +1,5 @@
 // The Agent Factory screens: choose an agent, make one, and talk to it. app.js passes in everything they share.
+import { waiting } from '/sayit.js';
 import { COLOURS, agentArt } from '/cast.js';
 import { UI } from '/languages.js';
 import { whileTyping } from '/react.js';
@@ -73,7 +74,7 @@ export function agentFactory(x) {
 
     async function send(what) {
       if (team) return together(what.text); if (busy) return; const mine = ++turn; lock(true); sound.stop(); $('.msg')?.remove(); $('#ask')?.remove();
-      const me = add('me', what.text ? esc(what.text) : '…'), it = add('it', `<p class="wait">${t('agThink')}</p>`); wear('confused');
+      const me = add('me', what.text ? esc(what.text) : '…'), it = add('it', `<p class="wait">${t('agThink')}</p>`); waiting($('.wait', it), words('agThink'), words('wtL')); wear('confused');
       try {
         const now = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
         const r = await x.api('agent', { do: 'talk', session, agent, own, lang: x.lang(), past, now, page, ...what });
@@ -111,7 +112,7 @@ export function agentFactory(x) {
     }
     /** The words come first. The expressive voice can take a while, so it follows when it is ready. */
     async function voice(it, r, mine) {
-      const wait = $('.wait', it), who = agent;
+      const wait = $('.wait', it), who = agent, stop = waiting(wait, words('agVoice'), words('wtL'));
       try {
         const v = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'voice', session, id: r.id }) });
         if (!v.ok) throw new Error((await v.json().catch(() => ({}))).error || 'The voice could not be made. The words are still here.');
@@ -121,7 +122,7 @@ export function agentFactory(x) {
         if (mine === turn && (team || (!busy && !$('#msg').value)) && !recording()) start();
         if (actor.stage && window.MediaRecorder) film(it, r, buf, who);
         if (!asked && !team) { asked = true; rate(it, r.id); } else seen(it);
-      } catch (e) { if (here === screen()) wait.textContent = e.message; }
+      } catch (e) { stop(); if (here === screen()) wait.textContent = e.message; }
     }
     /** Turns a reply into a short, tall video of the 3D bulbul saying it. It is made on the visitor's own phone. */
     function film(it, r, buf, agent) {
@@ -211,13 +212,16 @@ export function agentFactory(x) {
 }
 
 /** Plays a small tune on the visitor's own phone, one plucked note at a time. */
+let tuneBox = null; /** A tune is planned ahead, so leaving the screen has to stop it. */
+export function stopTune() { tuneBox?.close().catch(() => {}); tuneBox = null; }
 function tune(steps, marks, actor, still) {
-  const C = window.AudioContext || window.webkitAudioContext, c = new C(), gap = 0.36; let loud = 0;
+  stopTune();
+  const C = window.AudioContext || window.webkitAudioContext, c = new C(), gap = 0.36; let loud = 0; tuneBox = c;
   steps.forEach((s, i) => {
     const at = c.currentTime + 0.05 + i * gap, f = 261.63 * 2 ** (s / 12), g = c.createGain(); g.connect(c.destination);
     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.32, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.85);
     for (const [k, v] of [[1, 1], [2, 0.35], [3, 0.12]]) { const o = c.createOscillator(), w = c.createGain(); o.frequency.value = f * k; w.gain.value = v; o.connect(w); w.connect(g); o.start(at); o.stop(at + 0.9); }
-    setTimeout(() => { marks.forEach((m, j) => m.classList.toggle('now', j === i)); loud = 1; }, 50 + i * gap * 1000);
+    setTimeout(() => { if (tuneBox !== c) return; marks.forEach((m, j) => m.classList.toggle('now', j === i)); loud = 1; }, 50 + i * gap * 1000);
   });
   actor.level = () => (loud *= 0.94);
   setTimeout(() => { c.close(); marks.forEach((m) => m.classList.remove('now')); if (still()) actor.level = () => 0; }, steps.length * gap * 1000 + 900);

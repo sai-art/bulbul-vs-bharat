@@ -14,7 +14,7 @@ export default function chai(k) {
   const steam = Array.from({ length: 8 }, (_, i) => { const m = mesh(new T.PlaneGeometry(.5, .5), new T.MeshBasicMaterial({ map: halo(), transparent: true, opacity: 0, depthWrite: false })); m.castShadow = false; m.t = i / 8; s.add(m); return m; });
   const row = document.createElement('div'); row.className = 'suspects'; k.pad.append(row); const slots = [0, 1, 2, 3].map((i) => ({ i, who: null })); let n = 2, served = 0, gapT = .3, queue = [], talking = null, pour = null, over = false, last = null;
   const seatX = (i) => (i - (n - 1) / 2) * (w.cam.aspect < .8 ? 1.35 : 2), wide = () => (n - 1) * (w.cam.aspect < .8 ? 1.35 : 2) / 2 + .95;
-  const draw = () => { row.innerHTML = slots.slice(0, n).map((q) => `<button class="bigpad" data-s="${q.i}">${q.i + 1}</button>`).join(''); row.querySelectorAll('button').forEach((b) => { b.onclick = () => serve(Number(b.dataset.s)); }); }; draw();
+  const draw = () => { row.innerHTML = slots.slice(0, n).map((q) => `<button class="bigpad shut" data-s="${q.i}"><b>${q.i + 1}</b><small></small></button>`).join(''); row.querySelectorAll('button').forEach((b) => { b.onclick = () => serve(Number(b.dataset.s)); }); }; draw();
   function paper() { const g = group(box(1.75, 1.2, .04, 0xf7f3e8, 0, 0, 0, .01), box(1.3, .16, .02, 0x2b2d36, 0, .4, .03, .005)); for (let i = 0; i < 8; i++) g.add(box(.6, .045, .02, 0xa9adb8, i % 2 ? .36 : -.36, .18 - Math.floor(i / 2) * .15, .03, .003)); return g; }
   function come(slot) {
     const kinds = ['angry', 'sad', 'happy'].filter((e) => k.voices[e]?.length), here = slots.filter((q) => q.who).map((q) => q.who.mood), fresh = kinds.filter((e) => !here.includes(e)), mood = k.any(fresh.length && k.rand() < .75 ? fresh : kinds), a = Math.floor(k.rand() * 99);
@@ -25,7 +25,7 @@ export default function chai(k) {
     if (talking || !queue.length) return; const slot = queue[0], c = slot.who; if (!c || c.state === 'gone') { queue.shift(); return; } if (c.state === 'walk') return; queue.shift(); const list = k.voices[c.mood], v = k.any(list.length > 1 ? list.filter((q) => q !== last) : list); last = v; const h = k.say(v); if (!h) return; talking = { h, c }; c.b.level = () => h.level(); row.children[slot.i]?.classList.add('on');
   }
   function serve(i) {
-    const slot = slots[i], c = slot?.who; if (over || pour || !c || !c.spoke || c.state !== 'wait' || k.held()) return; pour = { slot, t: 0 }; c.state = 'served'; k.sfx('pour', .6); const others = slots.filter((q) => q !== slot && q.who?.state === 'wait' && q.who.spoke), first = others.every((q) => WAIT[q.who.mood] >= WAIT[c.mood]); c.points = first ? 3 : 1;
+    const slot = slots[i], c = slot?.who; if (c && !c.spoke && c.state !== 'gone' && !over && !k.held()) { k.toast(k.words('chW')); k.sfx('pop', .2); return; } if (over || pour || !c || !c.spoke || c.state !== 'wait' || k.held()) return; pour = { slot, t: 0 }; c.state = 'served'; k.sfx('pour', .6); const others = slots.filter((q) => q !== slot && q.who?.state === 'wait' && q.who.spoke), first = others.every((q) => WAIT[q.who.mood] >= WAIT[c.mood]); c.points = first ? 3 : 1;
   }
   k.on(window, 'keydown', (e) => { if (!/INPUT/.test(e.target.tagName)) serve(Number(e.key) - 1); }); k.on(k.canvas, 'pointerdown', (e) => { const r = k.canvas.getBoundingClientRect(); let best = [95, -1]; slots.slice(0, n).forEach((q) => { if (!q.who) return; const [x, y] = w.spot(q.who.b.g.position.x, 2, .7), d = Math.hypot(x - e.clientX + r.left, (y - e.clientY + r.top) * .55); if (d < best[0]) best = [d, q.i]; }); if (best[1] >= 0) serve(best[1]); });
   async function lost(slot) {
@@ -34,6 +34,8 @@ export default function chai(k) {
   const cam = () => { const d = Math.max(w.cam.aspect < .8 ? 6.4 : 7, wide() / Math.tan((w.cam.fov * Math.PI) / 360) / Math.max(.4, w.cam.aspect) + 1.2); return [0, 2 + d * .1, d, 0, w.cam.aspect < .8 ? 1.35 : 1.75, 0]; }; w.look(...cam());
   w.run((dt) => {
     const t = performance.now() / 1000; if (k.alive() && !over) { gapT -= dt; const free = slots.slice(0, n).filter((q) => !q.who); if (gapT < 0 && free.length) { come(k.any(free)); gapT = Math.max(1.1, 3.1 - served * .07); } speak(); }
+    // A button shows what its customer is doing: three dots before the order, a sound wave during it, a cup when tea can be served.
+    [...row.children].forEach((b, i) => { const c = slots[i].who, now = !c || c.state === 'gone' || c.state === 'happy' || c.state === 'served' ? '' : c === talking?.c ? '♪' : c.spoke ? '☕' : '…'; if (b.dataset.now !== now) { b.dataset.now = now; b.lastChild.textContent = now; b.classList.toggle('shut', now !== '☕'); } });
     if (talking?.h.ended()) { const { c } = talking; c.spoke = true; c.full = c.left = WAIT[c.mood] * Math.max(.6, 1 - served * .012); c.b.level = () => 0; [...row.children].forEach((b) => b.classList.remove('on')); talking = null; gapT = Math.min(gapT, .9); }
     slots.forEach((q) => {
       const c = q.who; if (!c) return; const g = c.b.g, to = c.state === 'gone' || c.state === 'happy' && c.bye ? (g.position.x < 0 ? -10 : 10) : seatX(q.i), dx = to - g.position.x, walking = Math.abs(dx) > .06; if (walking) g.position.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * (c.state === 'gone' ? 6 : 5.5)); g.rotation.y = ease(g.rotation.y, walking ? Math.sign(dx) * 1.1 : 0, 10, dt); if (c.state === 'walk' && !walking) c.state = 'wait';

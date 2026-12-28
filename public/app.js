@@ -1,12 +1,15 @@
 import { enter3d, Actor, COLOURS, face, portrait } from '/cast.js';
 import { ABOUT, FEELINGS, LANGUAGES, UI } from '/languages.js';
-import { agentFactory, linkNumbers } from '/agents.js';
+import { agentFactory, linkNumbers, stopTune } from '/agents.js';
 import { callCard, coachCard, feltCard, quickCard, recipeCard, reportCard, voiceCheckup } from '/report.js';
 import { studio } from '/studio.js';
 import { live } from '/live.js';
 import { teacher } from '/teach.js';
 import { CUP, arcade } from '/games.js';
 import { sayIt } from '/sayit.js';
+import { bulbulLive } from '/quiz.js';
+import { kidsZone } from '/kids.js';
+import { takeBreak } from '/reset.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = $('#main'), actor = new Actor($('#actor')), flood = $('#flood'), bubble = $('#bubble');
@@ -31,7 +34,7 @@ const two = (k) => t(k) + (ui() === 'en' ? '' : `<small>${esc(UI.en[k])}</small>
 const feel = (e) => esc(LANGUAGES[lang].feelings?.[FEELINGS.indexOf(e)] || NAMES[e]);
 const feel2 = (e) => (ui() === 'en' ? `<b>${NAMES[e]}</b>` : `<b>${feel(e)}</b><span>${NAMES[e]}</span>`);
 const challenge = new URLSearchParams(location.search).get('clip');
-let games = null, usedChallenge = false, run = [], screen = 0, stopHome = 0;
+let games = null, zones = null, usedChallenge = false, run = [], screen = 0, stopHome = 0;
 const heard = new Set(box.get('heard', []));
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -81,7 +84,7 @@ function remember() {
 addEventListener('popstate', (e) => { const at = e.state?.at; if (!Number.isInteger(at)) return; trail.hash = location.hash; if (at === trail.at) return; trail.at = at; trail.moving = true; $$('dialog[open]').forEach((d) => d.close()); if (!at && location.hash) history.replaceState(history.state, '', '/'); (trail.views[at] || home)(); });
 function show(html, staged = true) {
   remember();
-  screen++; games?.leave(); document.body.classList.remove('gaming'); clearInterval(stopHome); sound.stop(); actor.level = () => 0; bubble.hidden = true;
+  screen++; games?.leave(); zones?.leave(); stopTune(); document.body.classList.remove('gaming', 'airing', 'kids'); clearInterval(stopHome); sound.stop(); actor.level = () => 0; bubble.hidden = true;
   document.body.classList.remove('talking', 'lesson'); document.body.classList.toggle('staged', staged); document.body.classList.toggle('home', html.startsWith('<div class="rowwrap"')); $('#show').hidden = !staged; main.innerHTML = html; scrollTo(0, 0);
 }
 const nav = (name) => $$('nav button').forEach((b) => (b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
@@ -113,7 +116,7 @@ function player(btn, clip, onPlay) {
     if (sound.button === btn) return sound.stop();
     sound.stop(); onPlay?.(); sound.button = btn; btn.classList.add('on'); sound.audio.src = clip.url;
     sound.audio.onended = () => { sound.stop(); [...bars.children].forEach((b) => b.classList.remove('past')); };
-    actor.level = () => (sound.button === btn ? clip.env[Math.floor(sound.audio.currentTime / .02)] || 0 : 0);
+    games?.hush(); actor.level = () => (sound.button === btn ? clip.env[Math.floor(sound.audio.currentTime / .02)] || 0 : 0);
     try { await sound.audio.play(); tick(); } catch { sound.stop(); /* the browser wants a tap first */ }
   };
   return btn.onclick;
@@ -154,12 +157,13 @@ async function home() {
   show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button></div><h1><span>${t('hmH')}</span> <span>${t('head1')}</span></h1><p class="lead">${t('hmL')}</p>
     <div id="mini"><button class="go" id="mgo">${PLAY}${t('listen')}</button></div>
     <section class="arc"><h2>${t('gmT')}</h2>${games.star()}<div class="agents row">${games.tiles()}</div><button class="quiet" id="all">${t('gmMore')}</button></section>
+    ${zones.quiz()}${zones.cards()}
     ${say.card()}
     <section class="second"><h2><span>${t('tcH1')}</span> <span>${t('tcH2')}</span></h2><p>${t('tcL')}</p><button class="quiet" id="tch">${t('tcT')}</button></section>
     <section class="meet"><h2>${t('agNew')}</h2><div class="agents row">${agents.strip(8)}</div><button class="quiet" id="ag">${t('agAll')}</button></section>
     <section class="why"><h2>${t('why')}</h2><p>${t('whyText')}</p><p>${t('name')}</p><button class="quiet" id="res">${t('navResults')}</button>${spoken.includes(ui()) ? `<button class="quiet hearit" id="how"><b></b>${t('guide')}</button>` : ''}</section>`);
   $('#pick').onclick = pickLang; if ($('#how')) $('#how').onclick = hearGuide; $('#res').onclick = () => map(); $('#all').onclick = games.hub;
-  $('#tch').onclick = lessons.start; games.open(); say.openCard(); $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
+  $('#tch').onclick = lessons.start; games.open(); say.openCard(); zones.open(); $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
   actor.set('bulbul', 'still', 'A bulbul bird, ready to speak'); paint(null); mini();
 }
 /** Three voices with the same words. The bird keeps a straight face until you answer. */
@@ -187,12 +191,12 @@ async function mini() {
   }
 }
 /** Plays a clip and moves the character with it, without a player bar. */
-function speak(key, clip) { sound.stop(); sound.button = key; sound.audio.src = clip.url; sound.audio.onended = () => sound.stop(); actor.level = () => (sound.button === key ? clip.env[Math.floor(sound.audio.currentTime / .02)] || 0 : 0); sound.audio.play().catch(() => sound.stop()); }
+function speak(key, clip) { sound.stop(); games?.hush(); sound.button = key; sound.audio.src = clip.url; sound.audio.onended = () => sound.stop(); actor.level = () => (sound.button === key ? clip.env[Math.floor(sound.audio.currentTime / .02)] || 0 : 0); sound.audio.play().catch(() => sound.stop()); }
 
 const startGuess = () => { run = []; guess(); };
 const dots = () => `<div class="dots" role="img" aria-label="${run.length + 1} / 5">${[0, 1, 2, 3, 4].map((i) => `<i class="${i === run.length ? 'now' : ''}" ${run[i] ? `style="background:${COLOURS[run[i].emotion]}"` : ''}></i>`).join('')}</div>`;
 async function guess() {
-  nav('guess'); look(startGuess); show(`<p>${t('loading')}</p>`); actor.set('hidden', 'still', 'A hidden speaker'); paint(null);
+  nav('guess'); look(guess, 'guess'); show(`<p>${t('loading')}</p>`); actor.set('hidden', 'still', 'A hidden speaker'); paint(null);
   const here = screen; let r, clip;
   try {
     const q = new URLSearchParams({ lang, session, heard: [...heard].join(',') });
@@ -380,6 +384,7 @@ async function about(english) {
     <h3>What each Sarvam tool does</h3><p><b>Sarvam’s latest TTS model</b> is the AI voice, and acts each line in five feelings. <b>Saaras</b> hears what a player recorded. <b>Prism</b> checks that the player said the given line, and rejects lines whose words already give the feeling away. <b>Sarvam Translate</b> writes this page in ten languages and turns every line back into English, so we can check it. <b>Sarvam 105B</b> explains the results, using only the numbers we counted. <b>Content Studio</b> dubbed the spoken guide into ten languages.</p>
     <p>In the Agent Factory, <b>Dictate</b> writes down what you say, <b>Document AI</b> reads a page you photograph, <b>Prism</b> checks each message for anything that needs care, and <b>Sarvam 105B</b> writes the reply and its feeling. For facts and quizzes, a second model from <b>Token Factory</b> checks the answer. Then <b>Sarvam’s latest TTS model</b> says it. Your messages and photos are not stored. A reply is kept for half an hour so that it can be voiced and rated.</p>
     <p>In the <a href="#team">Agent team</a>, <b>Sarvam 105B</b> splits your task between several agents, and each one answers in its own voice. <span data-call><a href="#call">Call the bulbul</a> uses <b>Sarvam Voice Agents</b>. The call goes straight from your phone to Sarvam, which may keep a record of it. We store only your guess.</span></p>
+    <p>In <a href="#quiz">Bulbul Live</a>, <b>Sarvam 105B</b> can write quiz questions, a second model from <b>Token Factory</b> checks them, <b>Prism</b> checks names and open answers, and <b>Sarvam’s latest TTS model</b> reads the questions aloud. A quiz, its names and its answers are deleted after a day. The <a href="#kids">Kids Zone</a> has no microphone, and sends or saves nothing about a child. <a href="#break">Take a Break</a> saves nothing either.</p>
     <p>In the <a href="#battle">Acting Battle</a>, your phone measures your two recordings with our own code. They leave your phone only if you put them in the game. In the <a href="#coach">Feeling Coach</a>, <b>Prism</b> checks your line, <b>Sarvam’s latest TTS model</b> says it three ways, and <b>Saaras</b> hears whether every word survived. Your line is not stored.</p>
     ${mine.length ? `<button class="quiet" id="d">${t('del')} (${mine.length})</button>` : ''}<button class="go" id="g">${t('play')}</button>`, false);
   if ($('#en')) $('#en').onclick = () => about(true);
@@ -392,17 +397,22 @@ const rooms = studio({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, 
 const lessons = teacher({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, playBtn, session, fail, burst, ui, feel, picker, setLang, NAMES,
   lang: () => lang, screen: () => screen, view: look, results: (l) => map(l), play: () => startGuess() });
 games = arcade({ $, $$, esc, t, show, nav, api, sound, session, box, fail, feel, burst, calm, ui, setLang, tell, share,
-  lang: () => lang, screen: () => screen, view: look, guess: () => startGuess(), battle: () => rooms.battle(), toWav, base64, notice: (k) => linkNumbers(two('n_' + k)) });
+  zones: () => zones, lang: () => lang, screen: () => screen, view: look, guess: () => startGuess(), battle: () => rooms.battle(), toWav, base64, notice: (k) => linkNumbers(two('n_' + k)) });
 const say = sayIt({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, player, playBtn, session, fail, burst, share, envelope, calm, ui, feel, feel2, linkNumbers, coach: () => rooms.coach(),
   lang: () => lang, screen: () => screen, view: look });
 $$('nav button').forEach((b) => { if (b.dataset.go) b.onclick = () => { if (location.hash) history.replaceState(history.state, '', '/'); ({ teach: lessons.start, guess: games.hub, agents: agents.gallery, say: () => say.screen() })[b.dataset.go](); }; });
-const byHash = () => ({ '#about': about, '#agents': agents.gallery, '#games': games.hub, '#results': () => map(), '#leaders': games.best, '#battle': () => rooms.battle(), '#coach': () => rooms.coach(), '#team': () => agents.talk('team'), '#call': document.body.classList.contains('nocalls') ? agents.gallery : () => phone.call() })[location.hash] || agents.fromLink(location.hash) || rooms.fromLink(location.hash) || lessons.fromLink(location.hash) || games.fromLink(location.hash) || say.fromLink(location.hash);
+const quiz = bulbulLive({ $, $$, esc, t, show, nav, api, sound, session, box, fail, feel, burst, ui, calm, games: () => games.hub(), lang: () => lang, screen: () => screen, view: look });
+const kids = kidsZone({ $, $$, esc, t, show, nav, api, sound, fail, feel, burst, ui, home: () => home(), lang: () => lang, screen: () => screen, view: look }), rest = takeBreak({ $, $$, t, show, nav, sound, ui, screen: () => screen, view: look });
+zones = { cards: () => `<div class="zones">${kids.card()}${rest.card()}</div>`, quiz: quiz.card, open() { quiz.openCard(); $$('[data-zone]').forEach((b) => { b.onclick = () => (b.dataset.zone === 'kids' ? kids : rest).start(); }); }, leave() { quiz.leave(); kids.leave(); rest.leave(); }, fromLink: (h) => quiz.fromLink(h) || kids.fromLink(h) || rest.fromLink(h) };
+const byHash = () => ({ '#about': about, '#agents': agents.gallery, '#games': games.hub, '#results': () => map(), '#leaders': games.best, '#battle': () => rooms.battle(), '#coach': () => rooms.coach(), '#team': () => agents.talk('team'), '#call': document.body.classList.contains('nocalls') ? agents.gallery : () => phone.call() })[location.hash] || agents.fromLink(location.hash) || rooms.fromLink(location.hash) || lessons.fromLink(location.hash) || games.fromLink(location.hash) || say.fromLink(location.hash) || zones.fromLink(location.hash);
 $('#show').onclick = () => { actor.poke(); navigator.vibrate?.(12); };
 setTimeout(() => enter3d(actor, $('#show'), agents.repaint), 350);
 addEventListener('hashchange', () => { if (location.hash === trail.hash) return; trail.hash = location.hash; trail.landed = true; (byHash() || home)(); });
 $('#topBtn').onclick = () => { if (location.hash) history.replaceState(history.state, '', '/'); games.best(); }; $('#langBtn').onclick = pickLang; $('#langShut').onclick = () => $('#langBox').close(); $('#langBox').onclick = (e) => { if (e.target.id === 'langBox') e.target.close(); };
 $('#shut').onclick = () => $('#help').close(); $('#helpBtn').onclick = () => { $('#help').showModal(); $('#shut').focus(); }; $('#help').onclick = (e) => { if (e.target.id === 'help') e.target.close(); };
 const phone = live({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, session, fail, burst, share, ui, feel, feel2, picker, setLang, NAMES, lang: () => lang, screen: () => screen, view: look });
+// Someone who switches to another tab or app does not want the bird to go on talking there.
+document.addEventListener('visibilitychange', () => { if (document.hidden) { sound.stop(); stopTune(); } });
 addEventListener('appinstalled', () => tell('install'));
 loadReady().then(() => { frame(); tell('open'); if (screen === 0) (byHash() || (challenge ? startGuess : home))(); });
 // Installed like an app, and kept working on weak internet. Not on a developer's own computer, where files change all the time.

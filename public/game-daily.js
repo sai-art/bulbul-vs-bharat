@@ -8,15 +8,17 @@ export default function daily(k) {
   for (let i = 0; i < 5; i++) { const m = new T.Mesh(new T.ConeGeometry(1.5, 12, 28, 1, true), new T.MeshBasicMaterial({ color: C[i], transparent: true, opacity: .13, side: T.DoubleSide, depthWrite: false, fog: false })); m.geometry.translate(0, -6, 0); m.position.set((i - 2) * 2.6, 10, -5); beams.push(m); s.add(m); }
   for (let r = 0; r < 3; r++) for (let i = 0; i < 15; i++) { const b = group(ball(.3, mat([0x161b4d, 0x1d2360, 0x252b70][r]), 0, 0, 0), ball(.42, mat([0x161b4d, 0x1d2360, 0x252b70][r]), 0, -.6, 0, 1, .9, .7)); b.position.set((i - 7) * 1.05 + (r % 2) * .5, 1 + r * .7, -6.4 - r); s.add(b); }
   const star = new T.MeshBasicMaterial({ color: 0xe6ecff, fog: false }); for (let i = 0; i < 70; i++) { const m = mesh(new T.SphereGeometry(.05 + (i % 3) * .03, 6, 5), star, ((i * 37) % 60) - 30, 6 + (i * 13) % 17, -26); m.castShadow = false; s.add(m); }
-  const bar = document.createElement('i'); bar.className = 'timebar'; const dots = document.createElement('div'); dots.className = 'prog'; k.box.append(bar, dots); const list = k.names.map((e, i) => [e, k.lines[`q${i}`]]); dots.innerHTML = list.map(() => '<i></i>').join('');
+  const bar = document.createElement('i'); bar.className = 'timebar'; const dots = document.createElement('div'); dots.className = 'prog'; k.box.append(bar, dots); const list = Array.from({ length: 10 }, (_, i) => k.lines[`q${i}`]); dots.innerHTML = list.map(() => '<i></i>').join('');
   let i = -1, open = false, from = 0, clip = null, clock = null; const left = () => (clip ? Math.max(0, TIME - Math.max(0, clip.time() - from)) : TIME);
   const f = faces(k, KINDS, (e) => { if (open) answer(e); });
   async function answer(e) {
-    open = false; f.lock(true); const want = list[i][0], ok = e === want, n = ok ? Math.max(4, Math.min(10, Math.round(4 + left()))) : 0; k.named.push(e || 'late'); if (e) f.mark(e, ok ? 'yes' : 'no'); f.mark(want, 'yes'); st.light(KINDS.indexOf(want)); st.bird.feeling = want; dots.children[i].className = ok ? 'yes' : 'no';
+    // The phone does not know the answers. The server keeps them, checks each guess and counts the points.
+    open = false; f.lock(true); const body = { daily: { run: k.run, i, guess: e || 'late', left: left() }, session: k.session }; let r = await k.api('vote', body).catch(() => k.wait(500).then(() => k.api('vote', body)).catch((x) => { console.warn(x.message); return null; })); if (!k.alive()) return; if (!r) { k.toast('…'); return next(); }
+    const { want, n } = r, ok = n > 0; if (e) f.mark(e, ok ? 'yes' : 'no'); f.mark(want, 'yes'); st.light(KINDS.indexOf(want)); st.bird.feeling = want; dots.children[i].className = ok ? 'yes' : 'no';
     if (ok) { k.add(n); k.sfx('chime', .5, .9 + i * .03); k.toast(`+${n}`, 'good'); st.w.pop(0, 2.7, 1, undefined, 9); } else { k.sfx('bad', .35); k.toast(k.feel(want).replace(/<[^>]+>/g, ' '), 'bad'); } await k.wait(1150); if (k.alive()) next();
   }
   async function next() {
-    if (++i >= list.length) { st.bird.feeling = 'happy'; st.jump = 1.2; await k.wait(700); return k.end(); } st.bird.feeling = 'still'; clip = null; await k.wait(280); const c = list[i][1]; if (!c) { k.named.push('late'); return next(); } dots.children[i].className = 'on'; from = c.onset; clip = st.say(c); f.lock(false); open = true;
+    if (++i >= list.length) { st.bird.feeling = 'happy'; st.jump = 1.2; await k.wait(700); return k.end(); } st.bird.feeling = 'still'; clip = null; await k.wait(280); const c = list[i]; if (!c) return next(); dots.children[i].className = 'on'; from = c.onset; clip = st.say(c); f.lock(false); open = true;
   }
   clock = setInterval(() => { if (!k.alive()) { clearInterval(clock); bar.remove(); dots.remove(); return; } bar.style.transform = `scaleX(${left() / TIME})`; if (open && clip && left() <= 0) answer(null); }, 60); k.toast(k.words('gmL1')); setTimeout(() => k.alive() && next(), 700);
 }

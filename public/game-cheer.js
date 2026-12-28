@@ -1,6 +1,7 @@
 // Cheer Up: the bulbul sits in the rain with one small worry. You have five messages, typed or spoken, to make it smile. Sarvam
 // 105B plays the bird, decides how it feels, and Bulbul says the answer in that feeling. The weather follows the mood.
 import { whileTyping } from '/react.js';
+import { waiting } from '/sayit.js';
 import { T, World, Being, ball, box, cloud, ease, group, mat, mesh, ring, tree } from '/world.js';
 
 const TURNS = 5, GOAL = 80;
@@ -13,19 +14,19 @@ export default function cheer(k) {
   const bow = group(...[0xf4523c, 0xff9a3d, 0xffcb3d, 0x4fbf73, 0x5f9df2, 0x9a78f0].map((c, i) => { const o = ring(9 - i * .34, .17, new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, fog: false }), Math.PI); o.castShadow = false; return o; })); bow.position.set(0, -1, -17); s.add(bow);
   const top = document.createElement('div'); top.className = 'cheer'; top.innerHTML = `<div class="mood"><i></i></div><p class="talk" id="chsay" aria-live="polite"></p><p class="note" id="chn"></p>`; k.box.append(top);
   const form = document.createElement('form'); form.id = 'chf'; form.innerHTML = `<input id="chm" maxlength="200" autocomplete="off" placeholder="${k.t('chType')}" aria-label="${k.t('chType')}"><button type="button" id="chk" aria-label="${k.t('agTalk')}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button id="chs" aria-label="${k.t('sendWhy')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 20.5 4l-5.6 16.5-3.6-6.4z M11.3 14.1 20 4.6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/></svg></button>`; k.pad.append(form);
-  const $ = (q) => k.box.querySelector(q), past = []; let level = 20, sun = .1, turn = -1, busy = false, talk = null, rec = null, hop = 0; const lock = (x) => { busy = x; form.querySelectorAll('input,button').forEach((b) => { b.disabled = x; }); }, meter = () => { $('.mood i').style.width = `${level}%`; $('#chn').textContent = k.words('chLeft').replace('{n}', TURNS - Math.max(0, turn)); }; meter();
+  const $ = (q) => k.box.querySelector(q), past = [], worry = ((k.store.get('worry', Math.floor(Math.random() * 8)) + 1) % 8); k.store.set('worry', worry); let level = 20, sun = .1, turn = -1, busy = false, talk = null, rec = null, hop = 0; const lock = (x) => { busy = x; form.querySelectorAll('input,button').forEach((b) => { b.disabled = x; }); }, meter = () => { $('.mood i').style.width = `${level}%`; $('#chn').textContent = k.words('chLeft').replace('{n}', TURNS - Math.max(0, turn)); }; meter();
   async function send(what) {
-    if (busy) return; lock(true); k.hush(); const line = $('#chsay'); line.className = 'talk wait'; line.textContent = k.words('agThink'); bird.feeling = 'confused';
+    if (busy) return; lock(true); k.hush(); const line = $('#chsay'); line.className = 'talk wait'; let stop = waiting(line, k.words('agThink'), k.words('wtL')); bird.feeling = 'confused';
     try {
-      const r = await k.api('agent', { do: 'talk', session: k.session, agent: 'friend', lang: k.lang(), past, ...what }); if (!k.alive()) return;
-      line.className = 'talk'; if (r.notice) { line.innerHTML = k.notice(r.notice); bird.feeling = 'still'; form.hidden = true; return; } // a message that needs care ends the game here
+      const r = await k.api('agent', { do: 'talk', session: k.session, agent: 'friend', lang: k.lang(), past, worry, ...what }); if (!k.alive()) return;
+      stop(); line.className = 'talk'; if (r.notice) { line.innerHTML = k.notice(r.notice); bird.feeling = 'still'; form.hidden = true; return; } // a message that needs care ends the game here
       past.push({ me: true, text: r.heard }, { me: false, text: r.say }); if (past.length > 6) past.splice(0, 2); turn++; const to = turn && r.action?.kind === 'mood' ? r.action.level : level, was = level; level = turn ? Math.max(0, Math.min(100, Math.max(was - 35, Math.min(was + 35, to)))) : 20;
-      if (level > was) { k.sfx('magic', .35); if (level - was > 9) hop = 1; k.toast(`+${level - was}`, 'good'); } else if (level < was) k.sfx('bad', .3); line.textContent = r.say; meter(); const f = r.feeling === 'calm' ? (level >= 65 ? 'happy' : 'still') : r.feeling; bird.feeling = f;
-      const v = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'voice', session: k.session, id: r.id }) }).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null); if (!k.alive()) return;
+      if (level > was) { k.sfx('magic', .35); if (level - was > 9) hop = 1; k.toast(`+${level - was}`, 'good'); } else if (level < was) k.sfx('bad', .3); line.textContent = r.say; k.add(level - k.score); meter(); const f = r.feeling === 'calm' ? (level >= 65 ? 'happy' : 'still') : r.feeling; bird.feeling = f;
+      const note = $('#chn'), left2 = note.textContent; stop = waiting(note, k.words('agVoice'), k.words('wtL')); const v = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'voice', session: k.session, id: r.id }) }).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null); stop(); note.textContent = left2; if (!k.alive()) return;
       if (v) { talk = k.only(await k.decode(v)); bird.level = () => talk?.level() || 0; }
-      if (level >= GOAL || turn >= TURNS) { while (talk && !talk.ended() && k.alive()) await k.wait(80); if (level >= GOAL) { bird.feeling = 'happy'; hop = 2; k.sfx('great', .5); w.pop(0, 3, 1, undefined, 40); await k.wait(1500); } else await k.wait(800); k.add(level + (level >= GOAL ? (TURNS - turn) * 8 : 0)); return k.end(); }
+      if (level >= GOAL || turn >= TURNS) { while (talk && !talk.ended() && k.alive()) await k.wait(80); if (level >= GOAL) { bird.feeling = 'happy'; hop = 2; k.sfx('great', .5); w.pop(0, 3, 1, undefined, 40); await k.wait(1500); } else await k.wait(800); k.add(level + (level >= GOAL ? (TURNS - turn) * 8 : 0) - k.score); return k.end(); }
       lock(false); if (matchMedia('(hover: hover)').matches) $('#chm').focus({ preventScroll: true });
-    } catch (e) { if (!k.alive()) return; line.className = 'talk'; line.textContent = e.message; bird.feeling = 'sad'; lock(false); if (what.text) $('#chm').value = what.text; }
+    } catch (e) { stop(); if (!k.alive()) return; line.className = 'talk'; line.textContent = e.message; bird.feeling = 'sad'; lock(false); if (what.text) $('#chm').value = what.text; }
   }
   whileTyping($('#chm'), (m) => { if (busy) return; k.hush(); bird.feeling = m || (level >= 65 ? 'happy' : 'sad'); });
   form.onsubmit = (e) => { e.preventDefault(); const text = $('#chm').value.trim(); if (!text || busy) return; $('#chm').value = ''; send({ text }); };
