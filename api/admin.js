@@ -2,9 +2,10 @@ import { ABOUT, LANGUAGES } from '../public/languages.js';
 import { perDay } from '../lib/agents.js';
 import { EMOTIONS, LANGS, LINES, MIN_REPORT, NARRATION, NARRATOR, TAKES, lineById, voiceFor } from '../lib/config.js';
 import { factsFrom, getClip, onlyKnownNumbers, removeClip, saveClip, stats, weakest } from '../lib/game.js';
-import { Stop, handler, limit, requireAdmin } from '../lib/http.js';
+import { Stop, handler, indiaDay, limit, requireAdmin } from '../lib/http.js';
 import { checkLine } from '../lib/checkup.js';
 import { callsPerDay } from '../lib/live.js';
+import { roomsPerDay } from '../lib/room.js';
 import { GAMES } from '../lib/arcade.js';
 import { dashboard, leaders } from '../lib/metrics.js';
 import { narrate, perform, translate, writeReport } from '../lib/sarvam.js';
@@ -43,12 +44,12 @@ export default handler('POST', async (req) => {
         ready: { sarvamKey: Boolean(process.env.SARVAM_API_KEY), voiceModel: Boolean(process.env.TTS_MODEL), database: isSaved() },
         emotions: EMOTIONS, lines: LINES.map((l, i) => ({ ...l, voice: voiceFor(l.lang), check: checks[i] && JSON.parse(checks[i]) })),
         words: Object.fromEntries(langs.map((l, i) => [l, words[i] && JSON.parse(words[i])])), report: report && JSON.parse(report), clips, weakest: weakest(await stats()), notes: (await one('LRANGE', 'notes', 0, -1)).map((n) => JSON.parse(n)).slice(-60).reverse(), takes: TAKES.map((t) => t.name),
-        agents: { off: Boolean(await one('GET', 'agents:off')), today: Number(await one('GET', `day:agent:${new Date().toISOString().slice(0, 10)}`)) || 0, most: perDay() }
+        agents: { off: Boolean(await one('GET', 'agents:off')), today: Number(await one('GET', `day:agent:${indiaDay()}`)) || 0, most: perDay() }
       };
     }
     // The owner's dashboard: visitors, games and how much of the free day is used. It holds no list of people.
     if (action === 'metrics') {
-      const [m, s, board, off] = await Promise.all([dashboard(Math.min(60, Math.max(7, Number(req.body.days) || 14)), { agent: perDay(), say: perDay(), coach: 150, page: 60, team: 60, call: callsPerDay() }), stats(), leaders(Object.keys(GAMES), 'owner'), one('GET', 'agents:off')]);
+      const [m, s, board, off] = await Promise.all([dashboard(Math.min(60, Math.max(7, Number(req.body.days) || 14)), { agent: perDay(), say: perDay(), coach: 150, page: 60, team: 60, call: callsPerDay(), room: roomsPerDay() }), stats(), leaders(Object.keys(GAMES), 'owner'), one('GET', 'agents:off')]);
       return { ...m, guesses: s.guesses, leaders: board.games, off: Boolean(off) };
     }
     if (action === 'remove') { const clip = await getClip(String(id)); if (clip) await removeClip(clip); return { ok: true }; }

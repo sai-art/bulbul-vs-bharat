@@ -85,11 +85,11 @@ async function threeWays(req) {
   if (text.length < 3 || !/\p{L}/u.test(text)) throw new Stop(400, 'Type a short line first.');
   await limit(req, 'coach', 15);
   if (await one('GET', 'agents:off')) throw new Stop(503, 'The coach is resting for now. The listening game is still open.');
-  await dailyCap('coach', 150, 'The coach has used up today’s free voices. Come back tomorrow. The listening game is still open.');
+  const back = await dailyCap('coach', 150, 'The coach has used up today’s free voices. Come back tomorrow. The listening game is still open.');
   const notice = await guard(text, 'Says one line aloud with a feeling, like an actor. Lines from everyday life, films and adverts are ok.', '');
-  if (notice === 'selfharm') return { notice };
-  if (notice === 'unsafe') throw new Stop(422, 'We cannot say this line. Try another one.');
-  return coach({ text, lang, feeling });
+  if (notice === 'selfharm' || notice === 'emergency') { await back(); return { notice }; }
+  if (notice === 'unsafe') { await back(); throw new Stop(422, 'We cannot say this line. Try another one.'); }
+  return coach({ text, lang, feeling }).catch(async (e) => { await back(); throw e; });
 }
 
 /** What works best for each feeling so far, until enough people have taught it. */
@@ -101,17 +101,17 @@ async function say(req) {
   if (!/[\p{L}\p{N}]/u.test(text)) throw new Stop(400, 'Type something first.');
   await limit(req, 'say', 40);
   if (await one('GET', 'agents:off')) throw new Stop(503, 'The bulbul is resting for now. The games are still open.');
-  await dailyCap('say', perDay(), 'The bulbul has used up today’s free voices. Come back tomorrow. The games are still open.');
+  const back = await dailyCap('say', perDay(), 'The bulbul has used up today’s free voices. Come back tomorrow. The games are still open.');
   const [notice, felt, moved] = await Promise.all([
     guard(text, 'Says one typed line aloud with a feeling, like an actor. Lines from everyday life are ok.', ''),
     feeling || feelingOf(text).catch((e) => { console.error(e.message); return 'happy'; }),
     // A line that is already in the chosen language is refused by the translator. Then the bird says it as it was typed.
     carry(text, lang).catch((e) => { console.warn(e.message); return text; })
   ]);
-  if (notice === 'selfharm' || notice === 'emergency') return { notice };
-  if (notice === 'unsafe') throw new Stop(422, 'We cannot say this line. Try another one.');
+  if (notice === 'selfharm' || notice === 'emergency') { await back(); return { notice }; }
+  if (notice === 'unsafe') { await back(); throw new Stop(422, 'We cannot say this line. Try another one.'); }
   const line = cut(moved, 240) || text, recipe = (await how({ lang, feeling: felt })) || settings(lang, felt, START[felt]);
-  const { wav } = prepare(await speakReply({ say: line, feeling: felt, lang, speaker: voiceFor(lang) }, recipe));
+  const { wav } = prepare(await speakReply({ say: line, feeling: felt, lang, speaker: voiceFor(lang) }, recipe).catch(async (e) => { await back(); throw e; }));
   await many([['HINCRBY', 'saidit', `${lang}|${felt}`, 1], ...count('say')]);
   return { text: line, feeling: felt, audio: wav.toString('base64') };
 }

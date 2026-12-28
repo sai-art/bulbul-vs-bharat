@@ -2,7 +2,8 @@
 import { EMOTIONS, RATINGS, REASONS } from '../lib/config.js';
 import { counterpart, getClip, vote, why } from '../lib/game.js';
 import { Stop, handler, limit, sessionOf } from '../lib/http.js';
-import { finish, rename } from '../lib/arcade.js';
+import { finish, makeDuel, rename } from '../lib/arcade.js';
+import { room } from '../lib/room.js';
 import { teach } from '../lib/teach.js';
 import { note } from '../lib/metrics.js';
 
@@ -30,7 +31,11 @@ export default handler('POST', async (req) => {
   // The page counts a visit, a share or an install for the owner's dashboard. It sends no name and no address.
   if (req.body.event !== undefined) { await limit(req, 'event', 6000); return note({ ...req.body, session }); }
   // The Games section sends a finished run, or a nickname for the scoreboard.
-  if (req.body.run !== undefined) { await limit(req, 'run', 3000); return finish({ run: req.body.run, score: req.body.score, react: req.body.react, named: req.body.named, session }); }
+  if (req.body.run !== undefined) { await limit(req, 'run', 3000); const { run, score, react, named, cues, trace, more } = req.body; return finish({ run, score, react, named, cues, trace, more, session }); }
+  // Live rooms. Saying where you are happens every second, so only opening and joining rooms is counted here.
+  if (req.body.room !== undefined) { const b = req.body.room || {}; if (b.do !== 'tick') await limit(req, 'room', 600); return room(b, session); }
+  // A finished run becomes a challenge for a friend.
+  if (req.body.duel !== undefined) { await limit(req, 'duel', 300); return makeDuel(req.body.duel, session); }
   if (req.body.nick !== undefined) { await limit(req, 'nick', 200); return rename(session, req.body.nick); }
   if (!/^[a-f0-9]{16}$/.test(id || '') || !EMOTIONS.includes(guess) || typeof saysHuman !== 'boolean') throw new Stop(400, 'Pick an emotion and a voice first.');
   // Both extras are optional, and anything unexpected is ignored rather than refused.
