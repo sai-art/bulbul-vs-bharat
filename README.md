@@ -49,12 +49,13 @@ Finding out that a voice is weak is only half of the work. This part finds the f
 
 ## Games you play by ear
 
-Ten small 3D games in which **the feeling in the AI voice is the only clue**. Reading the words does not help.
+Eleven small 3D games in which **the feeling in the AI voice is the only clue**. Reading the words does not help.
 
 | Game | What you do | |
 | --- | --- | --- |
+| **[Bulbul Grand Prix](https://bulbul-vs-bharat.vercel.app/#play=prix)** | Race an auto through a town. Smoke hides the road and the bird on your roof tells you what is behind it. Happy: boost. Angry: brake. Scared: change lane. Confused: touch nothing. Alone, against a friend's earlier race, or live. | <img src="public/games/prix.jpg" width="150" alt="Autos with birds on their roofs race around a village bend"> |
 | **[Daily Challenge](https://bulbul-vs-bharat.vercel.app/#play=daily)** | Ten voices, seven seconds each, the same for everyone that day. Name the feeling. | <img src="public/games/daily.jpg" width="150" alt="A bulbul on a stage with coloured lamps"> |
-| **[Mango Heist](https://bulbul-vs-bharat.vercel.app/#play=heist)** | Run while the gardener sounds happy. Freeze when he turns angry. | <img src="public/games/heist.jpg" width="150" alt="A bulbul runs up a garden path towards a mango tree while a gardener stands with his back turned"> |
+| **[Mango Heist](https://bulbul-vs-bharat.vercel.app/#play=heist)** | Run while the gardener sounds happy. Freeze when he turns angry. When he sounds scared, his dog is loose: leave the middle path. Six places, three paths and five kinds of mission. | <img src="public/games/heist.jpg" width="150" alt="A bulbul runs up a garden path towards a mango tree while a gardener stands with his back turned"> |
 | **[Auto Rush](https://bulbul-vs-bharat.vercel.app/#play=auto)** | Two birds on the roof each watch one side of the road. A happy voice means that side is clear, a scared one means it is blocked. | <img src="public/games/auto.jpg" width="150" alt="A green and yellow auto on a dusty street with two birds on its roof"> |
 | **[Gully Cricket](https://bulbul-vs-bharat.vercel.app/#play=cricket)** | Before each ball the bowler speaks. Angry is fast, happy is medium, sad is slow. | <img src="public/games/cricket.jpg" width="150" alt="A bulbul with a bat waits for a red ball in a narrow lane"> |
 | **[Chai Stall](https://bulbul-vs-bharat.vercel.app/#play=chai)** | Everyone orders the same tea from behind a newspaper. Serve the angry ones first, before they leave. | <img src="public/games/chai.jpg" width="150" alt="Customers behind newspapers at a tea stall"> |
@@ -63,6 +64,13 @@ Ten small 3D games in which **the feeling in the AI voice is the only clue**. Re
 | **[Feeling Echo](https://bulbul-vs-bharat.vercel.app/#play=echo)** | Hear a row of feelings, then tap them in the same order. The row grows. | <img src="public/games/echo.jpg" width="150" alt="A bulbul on a round stage between coloured lamps"> |
 | **[Cheer Up](https://bulbul-vs-bharat.vercel.app/#play=cheer)** | The bulbul sits in the rain with a small worry. Type or say five messages to make it smile. | <img src="public/games/cheer.jpg" width="150" alt="A bulbul on a park bench"> |
 | **[Blindfold](https://bulbul-vs-bharat.vercel.app/#play=dark)** | Turn until the happy voice is loudest. Later an angry voice tries to trick you. | <img src="public/games/dark.jpg" width="150" alt="A bulbul found in a dark garden"> |
+
+### Play against friends
+
+- **Challenge a friend.** Every finished game (except the Daily Challenge) can become a five-letter code. Your friend gets the same voices and the same course, the first try of each player counts, and both see one winner. In the race, your earlier drive appears as a see-through auto.
+- **Live rooms, in testing.** Two to four people open a room with a four-letter code and race at the same time. The free hosting has no open connections, so each phone sends its place about once a second to Upstash Redis and gets the others back, and the cars are moved on by their own speed in between. The server's clock decides the start. A car that claims to jump ahead is held back. Someone who loses the connection can come back in. Code: [`lib/room.js`](lib/room.js) and [`public/rooms.js`](public/rooms.js).
+- **The other birds are labelled honestly.** When you race alone, the three other birds are driven by the computer. Only a live room has real people in it.
+- **One voice at a time.** One sound manager, [`public/audio.js`](public/audio.js), plays every voice in the games. A new voice ends the old one, other sounds get quieter under it, and a voice comes back only after all the others of its kind were heard. Voices you heard lately are dealt last in the next game.
 
 - **Players changed this version.** On 27 December the first players told us that lines repeated, that one screen had two rows of the same numbers, that the clock bar was a mystery, that voices overlapped in the cricket game, and that a score could not be shared early. Each language now has ten more sentences in several feelings, some in a second AI voice. The screens have labels, a pause button and a sound check before the first run, and one voice stops before the next one speaks.
 - **The picks choose the voices.** The new sad and scared lines use a new speed and pitch, and the new happy and angry ones only ask for the feeling. For sad, scared and angry that is the style English players picked in Teach the Bulbul.
@@ -162,7 +170,7 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 
 | Product | Its job here | Code | Without it |
 | --- | --- | --- | --- |
-| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents, is the clue in the ten 3D games, and says a visitor's line three ways in the Feeling Coach | `perform`, `speakReply`, `coachTake` | No AI player |
+| Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents, is the clue in the eleven 3D games, and says a visitor's line three ways in the Feeling Coach | `perform`, `speakReply`, `coachTake` | No AI player |
 | Saaras v4 | Hears what a player recorded, writes down every AI clip for the voice check-up, and checks that each dubbed guide is in the right language | `hear` | Anyone could publish any audio |
 | Dictate | Turns speech to an agent into clean text | `dictate` | Agents would answer half-finished sentences |
 | Voice Agents | Runs the live calls: listens, answers and speaks | `ticket` in [`lib/live.js`](lib/live.js), [`public/live.js`](public/live.js) | There would be no live call |
@@ -199,8 +207,9 @@ flowchart LR
 
 ## Built to grow
 
-- **The games do not call AI while people play.** Every voice in the ten 3D games except Cheer Up is made once, checked, and then served from the edge of the network, so one more player costs almost nothing.
+- **The games do not call AI while people play.** Every voice in the eleven 3D games except Cheer Up is made once, checked, and then served from the edge of the network, so one more player costs almost nothing.
 - **Weak internet.** The site can be installed like an app. A service worker ([`public/sw.js`](public/sw.js)) keeps fonts, sounds, 3D code and voices that were already played on the phone. Pages always come fresh when there is a network. Recordings of people are never kept.
+- **When the AI voice is not there.** If Sarvam refuses the latest TTS model, the app uses the public `bulbul:v4-flash` for live lines and tries the first one again after ten minutes. A request that was blocked or failed does not use up the day's free voices.
 - **Slow phones** get lighter 3D first and flat drawings if that is still too slow.
 - **Shared addresses.** Thousands of phones can share one address of a mobile company, so requests that cost no credits have a high limit. Requests that do cost credits also have a limit for the whole day.
 - **What it would need for a hundred million people.** This version runs on free plans, which would stop long before that. It would need a paid database and hosting plan, voices as compressed audio files on a CDN, scores in one sorted set for each region, and a budget for the live voices. We have not load-tested it at that size.

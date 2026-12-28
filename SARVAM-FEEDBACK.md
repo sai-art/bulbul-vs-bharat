@@ -59,6 +59,22 @@ On 26 December, some short Prism and chat requests got no reply until our time l
 
 **Suggestion:** accept both Odia codes and one header everywhere.
 
+### 7. Kannada prices lose the "50" (latest TTS model)
+
+Added on 28 December, about 1 PM. Sarvam Dictate wrote down each take. No person has checked these by ear yet.
+
+| Text | Heard | Takes |
+| --- | --- | --- |
+| ಒಟ್ಟು ₹750 ಆಯಿತು. | 700 | 3 of 3 |
+| ಒಟ್ಟು ₹1,25,750 ಆಯಿತು. | 1,25,700 | 4 of 4 |
+| The same big amount written in words | 1,25,750, right | 3 of 3 |
+
+The amount in words is right, so the number reading is the likely cause. The other ten languages read ₹1,25,750 correctly. We tried one Kannada voice, `suchitra_kn_narration`. [Hear it](https://bulbul-vs-bharat.vercel.app/#say=WyLgspLgsp_gs43gsp_gs4Eg4oK5NzUwIOCyhuCyr-Cyv-CypOCzgS4iLCJrbiIsImhhcHB5Il0).
+
+### 8. The speed changes from take to take (latest TTS model)
+
+The same line, voice and tag gave different lengths. "Okay, we will talk tomorrow." lasted 1.55 to 2.29 seconds over 7 takes. **Suggestion:** a setting that keeps the speed steady.
+
 ## What works well
 
 - **Words survive the acting.** 230 of 232 AI clips kept their sentence, checked by Saaras and Prism.
