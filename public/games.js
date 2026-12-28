@@ -18,6 +18,9 @@ const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3 1
 
 export const CUP = '<svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h4v3a4 4 0 0 1-4.2 4A5.5 5.5 0 0 1 13 14.9V18h3.5v3h-9v-3H11v-3.1A5.5 5.5 0 0 1 7.2 12 4 4 0 0 1 3 8V5h4zm0 4H5v1a2 2 0 0 0 2 2zm10 0v3a2 2 0 0 0 2-2V7z" fill="currentColor"/></svg>';
 const PEOPLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 17 11zM1.5 20c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5zm16.9 0h4.1c0-3.6-2.4-6-5.5-6-.5 0-1 .06-1.4.17 1.7 1.4 2.8 3.4 2.8 5.83z" fill="currentColor"/></svg>';
+const NO3D = 'This game needs 3D, and this browser has it turned off right now. Close the browser fully and open it again, or try another browser.';
+/** Whether this browser can draw 3D now. A browser can lose it after a crash, or when hardware acceleration is off. */
+const can3d = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return Boolean(g); } catch { return false; } };
 export function arcade(x) {
   const { $, $$, esc, t, show, api, sound, session, box, fail, feel, burst, calm } = x, words = (k) => UI[x.ui()][k];
   const mix = new Mixer(box, () => tell('noaudio')), tell = x.tell || (() => {}); let stopGame = null; const rest = () => Object.keys(GAMES).filter((g) => g !== 'daily' && g !== 'prix');
@@ -73,7 +76,7 @@ export function arcade(x) {
       <div class="cover" id="cover" style="background-image:url(/games/${id}.jpg)"><div><h1>${t(GAMES[id].n)}</h1>${foe ? `<p class="dare">${t('duBeat').replace('{n}', `<b>${esc(foe.name || words('duFr'))}</b>`).replace('{s}', `<b>${foe.score}</b>`)}</p><p class="note">${t('duL')}</p>` : ''}${GAMES[id].cues ? chips(id) : `<p>${t(GAMES[id].d)}</p>`}<p class="note">${GAMES[id].clock ? `${t('gmTime')} ` : ''}${t('gmSound')}</p>${box.get('nick', '') ? '' : nameField()}<button class="go" id="st">${t('gmStart')}</button><button class="quiet" id="bk">${t('gmMore')}</button></div></div></div>`, false);
     document.body.classList.add('gaming'); const here = x.screen(), alive = () => here === x.screen(); let ready = prepare(id, o); $('#bk').onclick = hub; $('#quit').hidden = true; $('#main').focus({ preventScroll: true });
     const start = async () => {
-      const b = $('#st'); b.disabled = true; keepName($('#mynick')?.value || box.get('nick', '')).catch((e) => console.warn(e.message)); // the game never waits for the name
+      if (!can3d()) return fail(new Error(NO3D)); const b = $('#st'); b.disabled = true; keepName($('#mynick')?.value || box.get('nick', '')).catch((e) => console.warn(e.message)); // the game never waits for the name
       b.textContent = words('loading'); $('.msg')?.remove(); sound.stop();
       try {
         await mix.open(); mix.load([...CORE, ...GAMES[id].fx]); const [mod, d] = await Promise.all([import(`/game-${id}.js`), ready.catch(() => prepare(id, o))]);
@@ -155,7 +158,7 @@ export function arcade(x) {
       const back = () => { c.hidden = true; c.innerHTML = ''; pause(false); }; $('#kp').onclick = back; $('#kp').focus(); if ($('#fs')) $('#fs').onclick = () => { back(); k.end(); }; $('#lv').onclick = () => { pause(false); hub(); };
     };
     const show2 = () => { if (!alive() || over) { wave.forEach((i) => { i.style.transform = ''; }); $('#wave')?.classList.remove('on'); return; } const b = mix.bars(9); $('#wave').classList.toggle('on', mix.on.size > 0); wave.forEach((i, n) => { i.style.transform = `scaleY(${.18 + b[n] * .82})`; }); requestAnimationFrame(show2); }; requestAnimationFrame(show2);
-    mix.place(GAMES[id].bed); stopGame = () => { document.body.classList.remove('held'); off.abort(); }; on(document, 'visibilitychange', () => (document.hidden ? mix.pause(true) : !k.held() && mix.pause(false))); try { game(k); } catch (e) { console.error(e); fail(new Error('This game needs 3D, and this browser has it turned off right now. Close the browser fully and open it again, or try another browser.')); }
+    mix.place(GAMES[id].bed); stopGame = () => { document.body.classList.remove('held'); off.abort(); }; on(document, 'visibilitychange', () => (document.hidden ? mix.pause(true) : !k.held() && mix.pause(false))); try { game(k); } catch (e) { console.error(e); fail(new Error(NO3D)); }
   }
 
   /** Teach the Bulbul, small: three tries without names. One pick wins a life. */

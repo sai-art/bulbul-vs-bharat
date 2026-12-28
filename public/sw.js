@@ -10,10 +10,15 @@ async function kept(e, name, may = () => true) {
   const hit = await caches.match(e.request); if (hit) return hit; const res = await fetch(e.request);
   if (res.status === 200 && may(res)) e.waitUntil(put(name, e.request, res.clone()).catch(() => {})); return res;
 }
-/** From the network first. The saved copy is only for when there is no network. */
+/** From the network first. A browser can hold a file back for 20 seconds when an earlier visit stopped halfway. So after two and a half
+    seconds the file is asked for again in a way that skips that queue, and the first answer wins. The saved copy is for when there is no network. */
 async function fresh(e) {
-  try { const res = await fetch(e.request); if (res.status === 200) e.waitUntil(put(SHELL, e.request, res.clone()).catch(() => {})); return res; }
-  catch (x) { const hit = await caches.match(e.request, { ignoreSearch: e.request.mode === 'navigate' }) || (e.request.mode === 'navigate' && await caches.match('/')); if (hit) return hit; throw x; }
+  const page = e.request.mode === 'navigate', again = () => fetch(e.request.url, { cache: 'no-store', credentials: 'same-origin' });
+  try {
+    let timer; const first = fetch(e.request), second = new Promise((go) => { timer = setTimeout(go, 2500); first.then(() => clearTimeout(timer), go); }).then(again); // if there is no network at all, it asks again at once
+    const res = await Promise.any([first, second]);
+    if (res.status === 200) e.waitUntil(put(SHELL, e.request, res.clone()).catch(() => {})); return res;
+  } catch (x) { const hit = await caches.match(e.request, { ignoreSearch: page }) || (page && await caches.match('/')); if (hit) return hit; throw x; }
 }
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
