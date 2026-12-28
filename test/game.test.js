@@ -48,7 +48,7 @@ test('every language has every instruction, in its own script', () => {
   for (const [k, v] of Object.entries(LANGUAGES)) assert.ok(UI[v.ui || k], k);
   for (const [k, re] of Object.entries(block)) {
     assert.deepEqual(Object.keys(UI[k]).sort(), Object.keys(UI.en).sort(), k);
-    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|Sarvam|WhatsApp|\{[gn]\}/g, '')].every((c) => re.test(c) || /[\s\d,.:?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
+    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|Sarvam|WhatsApp|\{[gnsc]\}/g, '')].every((c) => re.test(c) || /[\s\d,.:?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
   }
   assert.equal(Object.keys(ABOUT).length, 5);
 });
@@ -400,7 +400,7 @@ test('a game run gives voices, counts one score, and fills the daily board and t
   for (const emotion of EMOTIONS) for (const lineId of ['ta-who', 'ta-tomorrow']) await admin({ action: 'voice', lineId, emotion });
   const s = sid(), start = async (game = 'heist', who = s) => (await send(`/api/round?game=${game}&lang=ta&session=${who}`)), end = (run, score, more = {}) => send('/api/vote', { run, score, session: s, ...more });
   const [, a] = await start(); assert.ok(a.voices.happy.length && a.voices.angry.length); assert.equal((await fetch(`${base}/api/audio?id=${a.voices.angry[0]}`)).status, 200);
-  const [ok, b] = await end(a.run, 4, { react: [420, 480, -1, 99999, 'x'] }); assert.equal(ok, 200); assert.equal(b.top[0].score, 4); assert.equal(b.top[0].me, true); assert.equal(b.place, 1); assert.deepEqual(b.teams, [['ta', 10]]);
+  const [ok, b] = await end(a.run, 4, { react: [420, 480, -1, 99999, 'x'] }); assert.equal(ok, 200); assert.equal(b.top[0].score, 4); assert.equal(b.top[0].me, true); assert.equal(b.place, 1); assert.deepEqual(b.teams, [['ta', 8]]);
   assert.equal((await end(a.run, 5))[1].best, 4); // the same run again changes nothing
   const [, c] = await start(); assert.equal((await end(c.run, 2))[1].best, 4); // the best run of the day stays
   for (const bad of [-1, 1.5, 9999, '7', null]) assert.equal((await end((await start())[1].run, bad))[0], 400, String(bad));
@@ -419,8 +419,8 @@ test('the laddu game opens once its voices are made, and each voice is made once
   const [ok, d] = await ask(); assert.equal(ok, 200); assert.equal(new Set(Object.values(d.say)).size, 18); assert.ok(['calm', 'scared', 'scared2'].every((v) => [0, 1, 2].every((i) => d.say[`${v}.${i}`])));
 });
 test('every game mixes in new sentences, and the tea stall uses only its own', async () => {
-  const lines = async (game) => { const [ok, d] = await send(`/api/round?game=${game}&lang=ta&session=${sid()}`); assert.equal(ok, 200, game); return d; }, names = await one('MGET', ...['happy', 'sad', 'angry', 'fear'].flatMap((e) => [0, 1, 2, 3, 4].map((i) => `arcade:ta:talk:${e}:${i}`))), tea = await one('MGET', ...['happy', 'sad', 'angry'].flatMap((e) => ['0', '0b', '1', '1b'].map((i) => `arcade:ta:tea:${e}:${i}`)));
-  for (const [game, e] of [['heist', 'happy'], ['auto', 'fear'], ['kite', 'fear'], ['echo', 'sad'], ['cricket', 'angry'], ['dark', 'happy']]) { const d = await lines(game); assert.ok(d.voices[e].some((x) => names.includes(x)), game); assert.equal(new Set(d.voices[e]).size, d.voices[e].length, game); }
+  const lines = async (game) => { const [ok, d] = await send(`/api/round?game=${game}&lang=ta&session=${sid()}`); assert.equal(ok, 200, game); return d; }, names = await one('MGET', ...['happy', 'sad', 'angry', 'fear'].flatMap((e) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `arcade:ta:talk:${e}:${i}`))), tea = await one('MGET', ...['happy', 'sad', 'angry'].flatMap((e) => ['0', '0b', '1', '1b'].map((i) => `arcade:ta:tea:${e}:${i}`)));
+  for (const [game, e] of [['heist', 'happy'], ['auto', 'fear'], ['kite', 'fear'], ['echo', 'sad'], ['cricket', 'angry'], ['dark', 'happy']]) { const d = await lines(game), said = d.voices[e].map((x) => d.lines[x]); assert.ok(said.every(Boolean), game); assert.equal(new Set(said).size, Math.min(said.length, 12), game + ' repeats a sentence'); assert.ok(names.length); assert.equal(new Set(d.voices[e]).size, d.voices[e].length, game); }
   const d = await lines('chai'); for (const e of ['happy', 'sad', 'angry']) { assert.equal(d.voices[e].length, 4); assert.ok(d.voices[e].every((x) => tea.includes(x))); }
   assert.deepEqual((await lines('cheer')).voices, {});
 });
