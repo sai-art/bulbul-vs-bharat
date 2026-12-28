@@ -48,7 +48,7 @@ test('every language has every instruction, in its own script', () => {
   for (const [k, v] of Object.entries(LANGUAGES)) assert.ok(UI[v.ui || k], k);
   for (const [k, re] of Object.entries(block)) {
     assert.deepEqual(Object.keys(UI[k]).sort(), Object.keys(UI.en).sort(), k);
-    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|Sarvam|WhatsApp|\{[gnsc]\}/g, '')].every((c) => re.test(c) || /[\s\d,.:?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
+    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|HR|Sarvam|WhatsApp|\{\w\}/g, '')].every((c) => re.test(c) || /[\s\d,.:?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
   }
   assert.equal(Object.keys(ABOUT).length, 5);
 });
@@ -425,12 +425,14 @@ test('every game mixes in new sentences, and the tea stall uses only its own', a
   assert.deepEqual((await lines('cheer')).voices, {});
 });
 test('the Daily Challenge gives everyone the same ten voices and counts only the first try', async () => {
-  const open = async (s) => (await send(`/api/round?game=daily&lang=ta&session=${s}`))[1], a = sid(), b = sid(), one1 = await open(a), two = await open(b); assert.deepEqual(one1.say, two.say); assert.deepEqual(one1.names, two.names); assert.equal(one1.names.length, 10); assert.equal(new Set(Object.values(one1.say)).size, 10);
-  for (const e of EMOTIONS) assert.equal(one1.names.filter((x) => x === e).length, 2);
-  const guess = one1.names.map((e, i) => (i ? e : 'late')), [ok, r] = await send('/api/vote', { run: one1.run, score: 4, named: guess, session: a }); assert.equal(ok, 200); assert.equal(r.best, 4);
-  const again = await open(a), [, r2] = await send('/api/vote', { run: again.run, score: 5, named: guess, session: a }); assert.equal(r2.best, 4); const n = (await send('/api/stats'))[1].named; assert.equal(n.runs, 1);
+  const open = async (s) => (await send(`/api/round?game=daily&lang=ta&session=${s}`))[1], a = sid(), b = sid(), one1 = await open(a), two = await open(b); assert.deepEqual(one1.say, two.say); assert.equal(new Set(Object.values(one1.say)).size, 10);
+  assert.ok(!/happy|sad|angry|fear|confused|names/.test(JSON.stringify({ ...one1, voices: 0, lines: 0 })), 'the answers stay on the server'); assert.deepEqual(one1.voices, {}); assert.deepEqual(one1.lines, {});
+  const say = (run, i, guess, session, left = 7) => send('/api/vote', { daily: { run, i, guess, left }, session }).then((x) => x[1]), want = []; for (let i = 0; i < 10; i++) want.push((await say(two.run, i, 'late', b)).want); for (const e of EMOTIONS) assert.equal(want.filter((x) => x === e).length, 2);
+  assert.deepEqual(await say(two.run, 3, want[3], b), { want: want[3], guess: 'late', n: 0 }); // knowing the answer now does not change the guess
+  let sum = 0; for (let i = 0; i < 10; i++) { const r = await say(one1.run, i, i ? want[i] : 'late', a, i === 1 ? 999 : 3); assert.ok(r.n <= 10); sum += r.n; } assert.equal(sum, 10 + 8 * 7);
+  const [ok, r] = await send('/api/vote', { run: one1.run, score: 0, session: a }); assert.equal(ok, 200); assert.equal(r.best, sum); // the phone's own number does not count
+  const again = await open(a), [, r2] = await send('/api/vote', { run: again.run, score: 5, session: a }); assert.equal(r2.best, sum); assert.equal(r2.again, true); const n = (await send('/api/stats'))[1].named; assert.equal(n.runs, 1);
   const all = Object.values(n.langs.ta); assert.equal(all.reduce((x, o) => x + o.n, 0), 10); assert.equal(all.reduce((x, o) => x + o.right, 0), 9);
-  await send('/api/vote', { run: two.run, score: 4, named: ['x', ...guess.slice(1)], session: b }); assert.equal(Object.values((await send('/api/stats'))[1].named.langs.ta).reduce((x, o) => x + o.n, 0), 19); // a made-up feeling is not counted
 });
 test('the sad bulbul answers with a mood between 0 and 100', async () => {
   const say = (mood) => readReply('friend', JSON.stringify({ say: 'My kite is stuck.', feeling: 'sad', mood }), '2026-12-27T10:00'); assert.deepEqual(say({ show: true, level: 35 }).action, { kind: 'mood', level: 35 }); assert.equal(say({ show: true, level: 900 }).action.level, 100); assert.equal(say({ show: true, level: 'x' }).action, null);
