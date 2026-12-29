@@ -43,7 +43,7 @@ async function api(path, body) {
   try { r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); }
   catch { throw new Error('No internet connection. Check it and try again.'); }
   const o = await r.json().catch(() => ({ error: 'Something failed on our side. Try again in a minute.' }));
-  if (!r.ok) throw new Error(o.error);
+  if (!r.ok) throw Object.assign(new Error(o.error), { status: r.status });
   return o;
 }
 let ready = null; // languages that have voices
