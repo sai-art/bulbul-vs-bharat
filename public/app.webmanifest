@@ -1,7 +1,7 @@
 {
   "name": "Bulbul vs Bharat",
   "short_name": "Bulbul",
-  "description": "Hear the voice. Guess the feeling. A free listening game in 10 Indian languages and English.",
+  "description": "Hear the voice. Guess the feeling. Free voice games, live quizzes, a Kids Zone and quiet breaks in 10 Indian languages and English.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -14,6 +14,8 @@
     { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Create a quiz", "url": "/#quiz" },
+    { "name": "Join a quiz", "url": "/#join" },
     { "name": "Daily Challenge", "url": "/#play=daily" },
     { "name": "Say it with feeling", "url": "/#say" }
   ]

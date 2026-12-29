@@ -1,6 +1,8 @@
 // Take a Break: one or two quiet minutes for grown-ups and teams. It runs on the phone alone. Nothing is asked, sent, counted by
 // person or kept, and an employer sees nothing. The words are always on the screen, so it works without sound too.
 
+import { birdie } from '/flat.js';
+
 const KINDS = [['M', '🤝'], ['C', '📞'], ['F', '🎯'], ['E', '🌇']], IN = 4000, OUT = 6000;
 export function takeBreak(x) {
   const { $, $$, t, show } = x, audio = new Audio(); let timers = [];
@@ -13,7 +15,7 @@ export function takeBreak(x) {
   const page = (html) => { show(`<div class="factory restzone calm">${html}</div>`, false); if ($('#bk')) $('#bk').onclick = start; };
   /** Four seconds in, six seconds out. The circle and the words lead. The voice speaks only in the first two breaths. */
   function breathe(after, rounds) {
-    hush(); x.view(start, 'breathe'); page(`<button class="link back" id="bk">← ${t('rsT')}</button><div class="breath" id="bc"><i aria-hidden="true">🐦</i><b id="bw" aria-live="polite">${t('rsB')}</b></div><p class="note" id="bn"></p><button class="quiet" id="bs">${t('qzNext')}</button>`); const here = x.screen(), live = () => here === x.screen(); $('#bs').onclick = () => finish(); let n = 0;
+    hush(); x.view(start, 'breathe'); page(`<button class="link back" id="bk">← ${t('rsT')}</button><div class="breath" id="bc">${birdie('still')}<b id="bw" aria-live="polite">${t('rsB')}</b></div><p class="note" id="bn"></p><button class="quiet" id="bs">${t('qzNext')}</button>`); const here = x.screen(), live = () => here === x.screen(); $('#bs').onclick = () => finish(); let n = 0;
     const finish = () => { if (live()) { hush(); done(after); } }, step = () => { if (!live()) return hush(); if (n >= rounds) return finish(); const c = $('#bc'); n++; $('#bn').textContent = `${n} / ${rounds}`; c.className = 'breath in'; $('#bw').innerHTML = t('rsIn'); if (n < 3) say('rsIn'); timers.push(setTimeout(() => { if (!live()) return hush(); c.className = 'breath out'; $('#bw').innerHTML = t('rsOut'); if (n < 3) say('rsOut'); }, IN), setTimeout(step, IN + OUT)); }; timers.push(setTimeout(step, 1200));
   }
   /** Three short thoughts, at your own speed. */

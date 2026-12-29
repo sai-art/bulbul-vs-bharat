@@ -1,6 +1,7 @@
 // Kids Zone: small learning games by age. Every question is made on the phone by this file, so nothing about a child is asked, sent
 // or kept. There is no microphone, no typing, no clock, no chat and no link to the agents. A wrong answer shows the right one.
 import { face } from '/cast.js';
+import { birdie, confetti } from '/flat.js';
 import { KEYS, LETTERS, PICTURES, PICTURE_WORDS, STORIES, STORY_WORDS } from '/kids-words.js';
 import { FEELINGS, LANGUAGES, UI } from '/languages.js';
 
@@ -37,7 +38,7 @@ export function makeTask(kind, age, lang, other, last = '') {
 }
 
 export function kidsZone(x) {
-  const { $, $$, esc, t, show, api, feel, burst } = x, words = (k) => UI[x.ui()][k], audio = new Audio(), rounds = { n: 0 };
+  const { $, $$, esc, t, show, api, feel } = x, words = (k) => UI[x.ui()][k], audio = new Audio(), rounds = { n: 0 };
   /** A voice is a bonus: when it is not there, the screen still says everything in words. */
   const hush = () => { audio.pause(); audio.onended = null; }, voice = (name) => { x.sound.stop(); audio.src = '/api/audio?zone=' + name; return audio.play().then(() => true, () => false); }, line = (k) => voice(`${x.ui()}.${k}`);
   const card = (cls = '') => `<button class="zonecard kids ${cls}" data-zone="kids"><i aria-hidden="true">🥭🐦📖</i><span><b>${t('kdT')}</b><small>${t('kdL')}</small></span></button>`;
@@ -64,13 +65,13 @@ export function kidsZone(x) {
       stage(`<div class="qtop">${dots(done)}</div><h1 class="kask">${title}</h1>${kind === 'feel' ? `<p class="said2">“${esc(heard.line?.text || '')}”</p>` : `<p class="art${q.big ? ' huge2' : q.small ? ' tiny' : ''}">${esc(q.art)}</p>`}<button class="quiet hearq" id="hq">▶ ${t('listen')}</button><div class="kpick n${q.options.length}">${q.options.map((o, i) => `<button data-k="${i}" style="--c:${INK[i % 4]}">${kind === 'feel' ? `${face(o)}<b>${feel(o)}</b>` : esc(o)}</button>`).join('')}</div><div id="kr" aria-live="polite"></div>`, () => zone(age));
       const here = x.screen(), hear = () => { if (id) { x.sound.stop(); audio.src = '/api/audio?id=' + id; return audio.play().catch(() => {}); } return q.voice ? voice(q.voice) : kind === 'say' ? voice(`${lang}.${q.after.split('.').slice(1).join('.')}`) : line(NAME[kind]); }; $('#hq').onclick = hear; if (id || age === 0) hear();
       let first = true; $$('[data-k]').forEach((b) => { b.onclick = () => {
-        if (!first) return; first = false; const ok = q.options[b.dataset.k] === q.right; done.push(ok); hush(); $$('[data-k]').forEach((o) => { o.disabled = true; o.classList.toggle('right', q.options[o.dataset.k] === q.right); }); b.classList.add(ok ? 'right' : 'near'); if (ok) burst('#ffcb3d'); $('.qtop').innerHTML = dots(done);
-        if (q.after) voice(q.after); else if (age === 0) line(ok ? 'kdY' : 'kdN'); $('#kr').innerHTML = `<p class="kcheer">${t(ok ? 'kdY' : 'kdN')}</p><button class="go" id="kn">${t('qzNext')}</button>`; $('#kn').onclick = () => { if (here === x.screen()) { hush(); next(); } }; $('#kn').scrollIntoView({ block: 'nearest' });
+        if (!first) return; first = false; const ok = q.options[b.dataset.k] === q.right; done.push(ok); hush(); $$('[data-k]').forEach((o) => { o.disabled = true; o.classList.toggle('right', q.options[o.dataset.k] === q.right); }); b.classList.add(ok ? 'right' : 'near'); if (ok) confetti(36); $('.qtop').innerHTML = dots(done);
+        if (q.after) voice(q.after); else if (age === 0) line(ok ? 'kdY' : 'kdN'); $('#kr').innerHTML = `${birdie(ok ? 'happy' : 'still', ok ? 'dance' : 'hop')}<p class="kcheer">${t(ok ? 'kdY' : 'kdN')}</p><button class="go" id="kn">${t('qzNext')}</button>`; $('#kn').onclick = () => { if (here === x.screen()) { hush(); next(); } }; $('#kn').scrollIntoView({ block: 'nearest' });
       }; });
     }
   }
   function end(age, done, again) {
-    rounds.n++; const rest = rounds.n % 3 === 0; stage(`<div class="podium">${face('happy')}<h1>${rest ? t('kdBr') : t('kdY')}</h1><p class="lead">${esc(words('kdE').replace('{n}', done.filter(Boolean).length).replace('{m}', done.length))}</p></div>${rest ? '' : `<button class="go" id="ka">${t('qzAgain')}</button>`}<button class="quiet" id="kz">${t('kdT')}</button>`, () => zone(age)); burst('#ffcb3d'); if (rest) line('kdBr');
+    rounds.n++; const rest = rounds.n % 3 === 0; stage(`<div class="podium">${birdie('happy', 'dance')}<h1>${rest ? t('kdBr') : t('kdY')}</h1><p class="lead">${esc(words('kdE').replace('{n}', done.filter(Boolean).length).replace('{m}', done.length))}</p></div>${rest ? '' : `<button class="go" id="ka">${t('qzAgain')}</button>`}<button class="quiet" id="kz">${t('kdT')}</button>`, () => zone(age)); confetti(36); if (rest) line('kdBr');
     if ($('#ka')) $('#ka').onclick = again; $('#kz').onclick = () => zone(age);
   }
   /** Bulbul says a word and the child says it after her. Nothing listens. */
@@ -84,7 +85,7 @@ export function kidsZone(x) {
   function story(age, id, at) {
     x.view(() => story(age, id, 'a'), 'kidstory'); const l = STORY_WORDS[x.ui()] ? x.ui() : 'en', told = STORY_WORDS[l][id], [art, , ways] = STORIES[id].pages[at];
     stage(`<h1 class="kask">${esc(told.t)}</h1><div class="page"><p class="art huge2" aria-hidden="true">${art}</p><p class="big3 told" lang="${l}">${esc(told[at])}</p></div><button class="quiet hearq" id="hq">▶ ${t('listen')}</button>${ways.length ? `<div class="kways">${ways.map((w, i) => `<button data-way="${w}" style="--c:${INK[i + 1]}">${esc(told.pick[w])}</button>`).join('')}</div>` : `<button class="go" id="ka">${t('qzAgain')}</button><button class="quiet" id="kz">${t('kdT')}</button>`}`, () => zone(age));
-    const hear = () => voice(`${l}.s.${id}.${at}`); $('#hq').onclick = hear; hear(); $$('[data-way]').forEach((b) => { b.onclick = () => { hush(); story(age, id, b.dataset.way); }; }); if ($('#ka')) { burst('#ffcb3d'); $('#ka').onclick = () => story(age, id, 'a'); $('#kz').onclick = () => zone(age); }
+    const hear = () => voice(`${l}.s.${id}.${at}`); $('#hq').onclick = hear; hear(); $$('[data-way]').forEach((b) => { b.onclick = () => { hush(); story(age, id, b.dataset.way); }; }); if ($('#ka')) { confetti(36); $('#ka').onclick = () => story(age, id, 'a'); $('#kz').onclick = () => zone(age); }
   }
   return { start, card, leave: hush, fromLink: (h) => (h === '#kids' ? start : null) };
 }

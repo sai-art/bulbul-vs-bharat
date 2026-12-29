@@ -21,7 +21,7 @@ export function sayIt(x) {
   const pack = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
   /** The card on the first screen. It opens the full screen with the line already typed. */
-  const card = () => `<section class="saycard"><h2>${t('syT')}</h2><p>${t('syX1')}</p>${form()}${hints()}</section>`;
+  const card = () => `<section class="saycard"><h2>${t('syT')}</h2>${form()}${hints()}</section>`;
   const openCard = () => { $('#sy').onsubmit = (e) => { e.preventDefault(); const v = $('#syt').value.trim(); screen(v, !!v); }; $$('[data-hint]').forEach((b) => { b.onclick = () => screen(words(b.dataset.hint), true); }); };
 
   /** lang: the language to speak in, when a shared link has one. */
