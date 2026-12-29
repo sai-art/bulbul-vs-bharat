@@ -118,3 +118,14 @@ test('fair play: no game layers voices, a skipped voice ends like a finished one
   for (const f of games) { const s = readFileSync(new URL(f, dir), 'utf8'); assert.doesNotMatch(s, /over: true/, f); for (const line of s.split('\n')) { const note = line.split(/(?<!:)\/\/ /)[1]; if (note) assert.doesNotMatch(note, /; [\w$.]+(\(|\.| = ).*;/, `${f}: a note switches off code: ${note.slice(0, 80)}`); } }
   const { Mixer } = await import('../public/audio.js'), m = new Mixer({ get: (k, d) => d, set() {} }); let ended = 0; m.on.add({ stop() { ended += 1; }, onend() { ended += 10; } }); m.skip(); assert.equal(ended, 11);
 });
+test('Save Midnight: a kind message wins trust, each person has a voice, and the ending is a story', async () => {
+  const keep = mock.reply, talk = (more) => send('/api/agent', { do: 'talk', session: sid(), agent: 'story', lang: 'en', past: [], text: 'Thank you for driving all day, Raju', ...more }), told = () => calls.filter((c) => /chat\/completions/.test(c.path || c.url || '') && c.body?.messages).map((c) => c.body.messages[0].content).join('\n');
+  try {
+    mock.reply = { say: 'Hmm. Nobody said that today.', feeling: 'confused', trust: { show: true, hit: 'good' } }; calls.length = 0; let [st, r] = await talk({ worry: 0, won: 0 }); assert.equal(st, 200); assert.deepEqual(r.action, { kind: 'trust', rise: 32 }); assert.match(told(), /You are Raju/); assert.match(told(), /do not trust the visitor yet/);
+    calls.length = 0; [st, r] = await talk({ worry: 0, won: 32 }); assert.match(told(), /start your auto and bring the big wheel/);
+    mock.reply = { say: 'No!', feeling: 'angry', trust: { show: true, hit: 'cruel' } }; [st, r] = await talk({ worry: 1, won: 20 }); assert.equal(r.action.rise, -15);
+    mock.reply = { say: 'The clock struck twelve. Happy New Year!', feeling: 'happy', trust: { show: false, hit: 'okay' } }; calls.length = 0; [st, r] = await talk({ worry: 3 }); assert.equal(st, 200); assert.ok(!r.action); assert.match(told(), /storyteller/);
+  } finally { mock.reply = keep; }
+  const { agentVoice, ROLES } = await import('../lib/agents.js'); for (const lang of Object.keys(UI)) { const v = [0, 1, 2, 3].map((n) => agentVoice('story', lang, '', n)); assert.ok(v.every(Boolean), lang); assert.notEqual(v[0], v[1], lang); for (const w of ['mnn', 'mnd', 'mnn', 'mnM', 'mnP', 'mnW', 'mnL', 'mnT', 'mnF', 'mnE']) assert.ok(UI[lang][w], `${lang} ${w}`); } assert.equal(ROLES.length, 4);
+  const page = readFileSync(new URL('../public/game-midnight.js', import.meta.url), 'utf8'); assert.match(page, /midnight2d\.js/, 'there must be a version without 3D'); assert.ok(existsSync(new URL('../public/games/midnight.jpg', import.meta.url)));
+});
