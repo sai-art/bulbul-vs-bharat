@@ -17,18 +17,19 @@ export default function dark(k) {
       while (h && !h.ended() && mine === level && !busy && k.alive()) await k.wait(60); if (mine !== level || busy) return; await k.wait(850);
     }
   }
-  function deal() { level++; where = face + (k.rand() < .5 ? -1 : 1) * (.8 + k.rand() * (level < 3 ? 1 : 2.1)); liar = level >= TRICK ? where + (k.rand() < .5 ? -1 : 1) * (1.6 + k.rand() * 1.2) : null; total = clock = Math.max(14, 28 - level); friend.g.visible = foe.g.visible = false; light = 0; busy = false; talk(level); }
+  // The clock counts only the quiet moments between the calls.
+  function deal() { level++; where = face + (k.rand() < .5 ? -1 : 1) * (.8 + k.rand() * (level < 3 ? 1 : 2.1)); liar = level >= TRICK ? where + (k.rand() < .5 ? -1 : 1) * (1.6 + k.rand() * 1.2) : null; total = clock = Math.max(7, 13 - level * .5); friend.g.visible = foe.g.visible = false; light = 0; busy = false; talk(level); }
   const turnBy = (dir) => () => { spin = dir; }; k.pad.classList.add('three'); k.button('lf', '<span aria-hidden="true">◀</span>', 'ArrowLeft', turnBy(-1), () => { spin = 0; }).b.setAttribute('aria-label', '◀'); k.button('gob', `<span>${k.t('gmGo')}</span>`, [' ', 'Enter', 'ArrowUp'], go); k.button('rt', '<span aria-hidden="true">▶</span>', 'ArrowRight', turnBy(1), () => { spin = 0; }).b.setAttribute('aria-label', '▶');
   let drag = null; k.on(k.canvas, 'pointerdown', (e) => { drag = e.clientX; k.canvas.setPointerCapture?.(e.pointerId); }); k.on(k.canvas, 'pointermove', (e) => { if (drag === null || busy) return; want -= (e.clientX - drag) * .0065; drag = e.clientX; }); for (const t of ['pointerup', 'pointercancel']) k.on(window, t, () => { drag = null; });
   async function go() {
-    if (busy) return; busy = true; k.hush(); const ok = clock > 0 && Math.abs(near(where, face)) < WIDE(level), quick = total - clock < 6; const place = (b, a, d) => { b.g.position.set(Math.sin(a) * d, 0, -Math.cos(a) * d); b.g.rotation.y = -a; b.g.visible = true; }; light = 1;
-    if (ok) { want = face + near(where, face); place(friend, where, 4); friend.feeling = 'happy'; k.add(quick ? 2 : 1); k.FX.good(); k.toast(quick ? '+2' : '+1', 'good'); w.pop(Math.sin(where) * 3.6, 2, -Math.cos(where) * 3.6); await k.wait(1500); }
+    if (busy) return; busy = true; k.hush(); const ok = clock > 0 && Math.abs(near(where, face)) < WIDE(level), quick = total - clock < 3; const place = (b, a, d) => { b.g.position.set(Math.sin(a) * d, 0, -Math.cos(a) * d); b.g.rotation.y = -a; b.g.visible = true; }; light = 1;
+    if (ok) { want = face + near(where, face); place(friend, where, 4); friend.feeling = 'happy'; k.add(quick ? 20 : 10); k.FX.good(); k.toast(quick ? '+20' : '+10', 'good'); w.pop(Math.sin(where) * 3.6, 2, -Math.cos(where) * 3.6); await k.wait(1500); }
     else { place(friend, where, 4.4); friend.feeling = 'sad'; const tricked = liar !== null && Math.abs(near(liar, face)) < .7; if (tricked) { place(foe, liar, 3.6); foe.feeling = 'angry'; want = face + near(liar, face); w.shake = 1; } else want = face + near(where, face); k.FX.bad(); k.toast(k.words(tricked ? 'gmCaught' : 'gmLost'), 'bad'); await k.wait(1800); if (!(await k.miss())) return; }
     if (k.alive()) deal();
   }
   w.look(0, 1.5, 0, 0, 1.4, -1); setTimeout(() => { if (k.alive()) deal(); }, 400);
   w.run((dt) => {
-    if (!k.alive()) bar.remove(); if (!busy) { want += spin * dt * 2; clock -= dt; if (clock <= 0) go(); } face = ease(face, want, 14, dt); if (!busy) { put(voiceA, where); if (liar !== null) put(voiceB, liar, .9); } bar.style.transform = `scaleX(${Math.max(0, clock / total)})`;
+    if (!k.alive()) bar.remove(); if (!busy) { want += spin * dt * 2; if (!(voiceA && !voiceA.ended()) && !(voiceB && !voiceB.ended())) clock -= dt; if (clock <= 0) go(); } face = ease(face, want, 14, dt); if (!busy) { put(voiceA, where); if (liar !== null) put(voiceB, liar, .9); } bar.style.transform = `scaleX(${Math.max(0, clock / total)})`;
     const v = ease(w.hemi.intensity, light ? 1.7 : 1.05, 9, dt); w.hemi.intensity = v; w.key.intensity = ease(w.key.intensity, light ? 1.8 : .9, 9, dt); friend.tick(dt); foe.tick(dt); friend.g.position.y = friend.feeling === 'happy' ? Math.abs(Math.sin(performance.now() / 150)) * .4 : 0;
     const now = performance.now() / 1000; flies.forEach((f, i) => { if (level && level < 6 && !busy) f.a += near(where + (i - 8) * .09, f.a) * Math.min(1, dt * .8); // for the first five rounds the fireflies drift to the friend, so the eye can help the ear
       f.position.set(Math.sin(f.a + Math.sin(now * .2 + i) * .3) * f.d, 1.2 + Math.sin(now * .9 + i * 2) * .7, -Math.cos(f.a + Math.sin(now * .2 + i) * .3) * f.d); f.visible = Math.sin(now * 1.3 + i * 1.7) > -.3; });

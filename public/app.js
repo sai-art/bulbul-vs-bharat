@@ -58,7 +58,7 @@ function frame() {
   $('#ht').innerHTML = t('how'); $('#steps').innerHTML = ['s1', 's2', 's3', 's4'].map((k) => `<li>${two(k)}</li>`).join(''); $('#who').innerHTML = two('name'); $('#shut').innerHTML = t('ok');
   $('#langBtn').innerHTML = `${GLOBE}<b>${LANGUAGES[lang].name}</b>`; $('#langBtn').setAttribute('aria-label', `Language: ${LANGUAGES[lang].english}. Change language`);
 }
-const GLOBE = '<svg class="globe" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.8 9h18.4M2.8 15h18.4"/></g></svg>';
+const FACE = '<svg class="globe" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 21c.6-4.6 4-7 8.5-7s7.9 2.4 8.5 7" stroke-linecap="round"/></g></svg>', GLOBE = '<svg class="globe" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.8 9h18.4M2.8 15h18.4"/></g></svg>';
 /** The language list. English first, and every name also in English, so nobody gets stuck in a script they cannot read. */
 function pickLang() {
   const d = $('#langBox'), order = Object.entries(LANGUAGES).sort((a, b) => (b[0] === 'en') - (a[0] === 'en') || Boolean(a[1].ui) - Boolean(b[1].ui));
@@ -66,6 +66,16 @@ function pickLang() {
   $('#langList').innerHTML = order.map(([k, v]) => `<button data-pick="${k}" aria-pressed="${k === lang}" ${open(k) ? '' : 'disabled'}>${v.name}${v.name === v.english ? '' : `<small>${v.english}</small>`}</button>`).join('');
   $$('[data-pick]', d).forEach((b) => { b.onclick = () => { d.close(); if (b.dataset.pick === lang) return; setLang(b.dataset.pick); trail.same = true; view(); }; });
   d.showModal(); $('[aria-pressed=true]', d)?.focus();
+}
+/** Who is playing: the name, and a clean start for someone else on the same phone. */
+function whoPlays(fresh = false) {
+  const d = $('#meBox'), shut = () => { d.close(); d.innerHTML = ''; }; d.innerHTML = `<h2 id="meT">${t('plY')}</h2><form id="mf"><div><label for="meL">${t('lang')}</label><select id="meL">${Object.entries(LANGUAGES).filter(([k]) => open(k)).sort((a, b) => (b[0] === 'en') - (a[0] === 'en')).map(([k, v]) => `<option value="${k}" ${k === lang ? 'selected' : ''}>${v.name === v.english ? v.name : `${v.name} (${v.english})`}</option>`).join('')}</select></div>${games.nameField()}<button class="go">${t('gmSave')}</button></form>${box.get('nick', '') && !fresh ? `<div class="newbie"><p class="note">${t('plC')}</p><button class="quiet" id="newP">${t('plN')}</button></div>` : ''}`;
+  d.onclick = (e) => { if (e.target === d) shut(); }; $('#mf').onsubmit = async (e) => {
+    e.preventDefault(); const b = $('#mf .go'), l = $('#meL').value, name = $('#mynick').value.trim(); b.disabled = true;
+    try { if (name.length > 1) { box.set('nickAt', 0); await games.keepName(name); } shut(); if (l !== lang) setLang(l); trail.same = true; view(); } catch (err) { b.disabled = false; $('.myname small', d).textContent = err.message; }
+  };
+  if ($('#newP')) $('#newP').onclick = () => { const keep = ['lang', 'vol']; try { Object.keys(localStorage).forEach((k) => { if (!keep.includes(k)) localStorage.removeItem(k); }); sessionStorage.setItem('fresh', '1'); } catch { /* private mode: there is nothing to clear */ } location.href = '/'; };
+  d.showModal();
 }
 const setLang = (l) => { lang = l; box.set('lang', l); frame(); };
 
@@ -100,10 +110,15 @@ const picker = (all) => `<label for="lang"><h3>${t('lang')}</h3></label><select 
 // ---- sound: the clip plays normally while its loudness, measured once, moves the character
 const envelope = (buf) => { const d = new DataView(buf), step = 320, out = []; for (let i = 44; i + step * 2 <= buf.byteLength; i += step * 2) { let s = 0; for (let j = 0; j < step; j++) { const v = d.getInt16(i + j * 2, true) / 32768; s += v * v; } out.push(Math.sqrt(s / step)); } const top = Math.max(.01, ...out); return out.map((v) => v / top); };
 const sound = {
-  audio: new Audio(), env: [], button: null,
+  audio: new Audio(), env: [], button: null, others: [], line: 'BroadcastChannel' in window ? new BroadcastChannel('bulbul-voice') : null,
+  /** Only one voice speaks at a time, also when the site is open in two tabs: whoever starts asks the other tab to be quiet. */
+  claim() { this.line?.postMessage('quiet'); },
+  /** A second player for the Kids Zone, the breaks and the quiz. It follows the same rule. */
+  extra() { const a = new Audio(); a.addEventListener('play', () => this.claim()); this.others.push(a); return a; },
   stop() { this.audio.pause(); this.button?.classList.remove('on'); this.button = null; },
   async load(id) { const r = await fetch('/api/audio?id=' + id); if (!r.ok) throw new Error('This voice could not be loaded. Try again.'); const buf = await r.arrayBuffer(); return { url: URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })), env: envelope(buf) }; }
 };
+sound.audio.addEventListener('play', () => sound.claim()); if (sound.line) sound.line.onmessage = () => { sound.stop(); sound.others.forEach((a) => a.pause()); games?.hush(); };
 /** Turns a .play button into a player. */
 function player(btn, clip, onPlay) {
   const size = 34, bars = $('.bars', btn);
@@ -159,7 +174,7 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install.ask
 /** The first screen is a game: one line, three voices, three faces. It explains itself in the time it takes to tap once. */
 async function home() {
   nav(''); look(home);
-  show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button></div><h1><span>${t('hmH')}</span> <span>${t('head1')}</span></h1><p class="lead">${t('hmL')}</p>
+  show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button><button class="langpill me" id="me">${FACE}<span>${esc(box.get('nick', '')) || t('plY')}</span></button></div><h1><span>${t('hmH')}</span> <span>${t('head1')}</span></h1><p class="lead">${t('hmL')}</p>
     <div id="mini"><button class="go" id="mgo">${PLAY}${t('listen')}</button></div>
     <nav class="doors" aria-label="Bulbul">${[['games', '🎮', 'gmT'], ['quiz', '🏆', 'qzMake'], ['kids', '🥭', 'kdT'], ['rest', '🌿', 'rsT']].map(([k, i, n]) => `<button data-door="${k}"><i aria-hidden="true">${i}</i>${t(n)}</button>`).join('')}</nav>
     <section class="arc"><h2>${t('gmT')}</h2>${games.star()}<div class="agents row">${games.tiles()}</div>${games.card()}<button class="quiet" id="all">${t('gmMore')}</button></section>
@@ -168,7 +183,7 @@ async function home() {
     <section class="second"><h2><span>${t('tcH1')}</span> <span>${t('tcH2')}</span></h2><p>${t('tcL')}</p><button class="quiet" id="tch">${t('tcT')}</button></section>
     <section class="meet"><h2>${t('agNew')}</h2><div class="agents row">${agents.strip(8)}</div><button class="quiet" id="ag">${t('agAll')}</button></section>
     <section class="why"><h2>${t('why')}</h2><div class="reasons">${['😂', '🧒', '🍎', '💼', '👂'].map((e, n) => `<div><i aria-hidden="true">${e}</i><b>${t(`y${n + 1}`)}</b><p>${t(`y${n + 1}t`)}</p></div>`).join('')}</div><p class="note">${t('whyText')} ${t('name')}</p><button class="quiet" id="res">${t('navResults')}</button>${spoken.includes(ui()) ? `<button class="quiet hearit" id="how"><b></b>${t('guide')}</button>` : ''}</section>`);
-  $('#pick').onclick = pickLang; install.open(); $$('[data-door]').forEach((b) => { b.onclick = () => (b.dataset.door === 'games' ? games.hub() : zones.go(b.dataset.door)); }); if ($('#how')) $('#how').onclick = hearGuide; $('#res').onclick = () => map(); $('#all').onclick = games.hub;
+  $('#pick').onclick = pickLang; $('#me').onclick = () => whoPlays(); install.open(); $$('[data-door]').forEach((b) => { b.onclick = () => (b.dataset.door === 'games' ? games.hub() : zones.go(b.dataset.door)); }); if ($('#how')) $('#how').onclick = hearGuide; $('#res').onclick = () => map(); $('#all').onclick = games.hub;
   $('#tch').onclick = lessons.start; games.open(); say.openCard(); zones.open(); $('#ag').onclick = agents.gallery; $$('.meet [data-agent]').forEach((b) => { b.onclick = () => agents.talk(b.dataset.agent); });
   actor.set('bulbul', 'still', 'A bulbul bird, ready to speak'); paint(null); mini();
 }
@@ -420,6 +435,6 @@ const phone = live({ $, $$, esc, t, two, show, nav, api, actor, paint, sound, se
 // Someone who switches to another tab or app does not want the bird to go on talking there.
 document.addEventListener('visibilitychange', () => { if (document.hidden) { sound.stop(); stopTune(); } });
 addEventListener('appinstalled', () => tell('install'));
-loadReady().then(() => { frame(); tell('open'); if (screen === 0) (byHash() || (challenge ? startGuess : home))(); });
+loadReady().then(() => { frame(); tell('open'); if (screen === 0) (byHash() || (challenge ? startGuess : home))(); let fresh = null; try { fresh = sessionStorage.getItem('fresh'); sessionStorage.removeItem('fresh'); } catch { /* private mode */ } if (fresh) whoPlays(true); });
 // Installed like an app, and kept working on weak internet. Not on a developer's own computer, where files change all the time.
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((e) => console.warn(e.message)));

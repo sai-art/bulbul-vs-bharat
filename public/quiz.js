@@ -12,7 +12,7 @@ const LETTER = ['A', 'B', 'C', 'D'], SECS = [10, 20, 30, 60], BLANK = { choice: 
 const TYPES = [['choice', 'qzC', '✅'], ['truth', 'qzY', '⚖️'], ['feel', 'qzF', '🎧'], ['guess', 'qzNu', '🔢'], ['poll', 'qzP', '📊'], ['rate', 'qzR', '⭐'], ['cloud', 'qzCl', '☁️'], ['open', 'qzOp', '💬']];
 export function bulbulLive(x) {
   const { $, $$, esc, t, show, api, session, box, fail, feel } = x, words = (k) => UI[x.ui()][k], put = (k, o) => esc(Object.entries(o).reduce((s, [a, b]) => s.replace(`{${a}}`, b), words(k)));
-  const ask = (what, more = {}) => api('vote', { quiz: { do: what, ...more }, session }), page = (code) => api('stats?quiz=' + code), audio = new Audio(); let skew = 0;
+  const ask = (what, more = {}) => api('vote', { quiz: { do: what, ...more }, session }), page = (code) => api('stats?quiz=' + code), audio = x.sound.extra(); let skew = 0;
   const clock = (r) => { skew = r.now - Date.now(); return r; }, now = () => Date.now() + skew, hush = () => { audio.pause(); }, play = (id) => { x.sound.stop(); audio.src = '/api/audio?id=' + id; return audio.play().catch(() => { /* the browser wants a tap first */ }); };
   /** An answer that was on its way for a while must not take the screen back to an earlier moment. */
   const stale = (n, last) => { const rank = (r) => r.i * 4 + ['open', 'shown', 'done'].indexOf(r.state); return last.state !== 'lobby' && rank(n) < rank(last); };

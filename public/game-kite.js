@@ -21,7 +21,7 @@ export default function fly(k) {
   k.button('run', `<span>${k.t('gmFly')}</span>`, [' ', 'ArrowUp', 'Enter'], () => { up = true; k.sfx('flap', .22); }, () => { up = false; }); k.on(k.canvas, 'pointerdown', (e) => { e.preventDefault(); if (!k.held()) up = true; }); k.on(window, 'pointerup', () => { up = false; });
   function next() {
     gate++; speed = Math.min(6.4, 3.5 + gate * .15); high = k.rand() < .5; const e = high ? 'happy' : 'fear', list = k.voices[e], c = k.any(list); talk = k.only(c); pal.level = () => talk?.level() || 0;
-    const time = Math.max(c.end * .8, c.onset + .6) + Math.max(1.15, 2.3 - gate * .07); x = X + time * speed; state = 'come'; gone = 0; bank.forEach((b) => { b.visible = true; b.scale.setScalar(1); }); foes.position.y = high ? LOW : HIGH; stars.forEach((o) => { o.visible = false; });
+    const time = c.end + Math.max(1.05, 1.9 - gate * .07); x = X + time * speed; state = 'come'; gone = 0; bank.forEach((b) => { b.visible = true; b.scale.setScalar(1); }); foes.position.y = high ? LOW : HIGH; stars.forEach((o) => { o.visible = false; });
   }
   async function pass() {
     const ok = high ? y > MID : y < MID; k.cue(high ? 'happy' : 'fear', ok); state = 'wait'; at = Math.max(.4, .9 - gate * .03);
@@ -35,7 +35,7 @@ export default function fly(k) {
     // The string hangs a little between the hand and the kite.
     const a = [-1.95, 1.75, 1.6], b = [mine.position.x, mine.position.y - .1, .35], at2 = (q) => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q - Math.sin(q * Math.PI) * .35, a[2] + (b[2] - a[2]) * q]; line.forEach((o, i) => { const p = at2(i / 18), n = at2((i + 1) / 18), v = new T.Vector3(...n); o.position.set((p[0] + n[0]) / 2, (p[1] + n[1]) / 2, (p[2] + n[2]) / 2); o.lookAt(v); o.scale.z = Math.hypot(n[0] - p[0], n[1] - p[1], n[2] - p[2]) * 1.04; o.visible = !hurt || i < 5; });
     if (state !== 'cut') x -= go * dt; if (state === 'come' && x <= X) pass();
-    const near = x < X + 4.6; if (near) gone = Math.min(1, gone + dt * 3.4); bank.forEach((g) => { g.position.set(x, g.y + gone * (g.y > MID ? 1.2 : -.6), 0); g.scale.setScalar(1 - gone * .75); g.visible = x < 14 && gone < 1; }); foes.visible = x < 14 && x > -11; foe.forEach((f) => f.scale.setScalar(gone > .15 ? 1.2 : .45)); // small and far while the cloud is there, large when it opens foes.position.x = x + .2; foe.forEach((f, i) => { f.rotation.z = .3 + Math.sin(t * 3 + i) * .25; f.tail.forEach((q, j) => { q.position.x = Math.sin(t * 6 - j * .7) * .06 * (j + 1); }); });
+    const near = x < X + 4.6; if (near) gone = Math.min(1, gone + dt * 3.4); bank.forEach((g) => { g.position.set(x, g.y + gone * (g.y > MID ? 1.2 : -.6), 0); g.scale.setScalar(1 - gone * .75); g.visible = x < 14 && gone < 1; }); foes.visible = x < 14 && x > -11; foe.forEach((f) => f.scale.setScalar(gone > .15 ? 1.2 : .45)); foes.position.x = x + .2; foe.forEach((f, i) => { f.rotation.z = .3 + Math.sin(t * 3 + i) * .25; f.tail.forEach((q, j) => { q.position.x = Math.sin(t * 6 - j * .7) * .06 * (j + 1); }); });
     stars.forEach((o, i) => { o.position.set(x + (i - 1) * .75, (high ? HIGH : LOW) + (i === 1 ? .18 : 0), .2); o.rotation.y = t * 3 + i; if (state === 'come' && gone > .15) o.visible = true; });
     roofs.forEach((g) => { g.position.x -= go * dt * g.rate; if (g.position.x < -19) g.position.x += 40.8; }); haze.forEach((c, i) => { c.position.x -= dt * (.25 + i * .04); if (c.position.x < -15) c.position.x += 30; });
     pal.look = [.5, .8]; pal.tick(dt); w.look(...cam(), 6, dt); w.drift(dt);

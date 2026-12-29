@@ -29,7 +29,7 @@ const NO3D = 'This game needs 3D, and this browser has it turned off right now. 
 const can3d = () => { try { const g = document.createElement('canvas').getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return Boolean(g); } catch { return false; } };
 export function arcade(x) {
   const { $, $$, esc, t, show, api, sound, session, box, fail, feel, burst, calm } = x, words = (k) => UI[x.ui()][k];
-  const mix = new Mixer(box, () => tell('noaudio'), () => sound.stop()), tell = x.tell || (() => {}); let stopGame = null; const QUICK = Object.keys(GAMES).filter((g) => GAMES[g].flat), rest = () => Object.keys(GAMES).filter((g) => g !== 'daily' && g !== 'prix' && !GAMES[g].flat), goals = quests({ box, t, esc, words, name: (g) => GAMES[g].n });
+  const mix = new Mixer(box, () => tell('noaudio'), () => { sound.stop(); sound.claim(); }), tell = x.tell || (() => {}); let stopGame = null; const QUICK = Object.keys(GAMES).filter((g) => GAMES[g].flat), rest = () => Object.keys(GAMES).filter((g) => g !== 'daily' && g !== 'prix' && !GAMES[g].flat), goals = quests({ box, t, esc, words, name: (g) => GAMES[g].n });
   /** How hard it is, and with how many people it can be played. */
   const tags = (id) => `<span class="tags"><i class="hard h${GAMES[id].hard || 1}">${t(['', 'hbE', 'hbM', 'hbH'][GAMES[id].hard || 1])}</i>${id === 'daily' ? '' : `<i>${PEOPLE}1 – ${GAMES[id].live ? 4 : 10}</i>`}</span>`;
   const tile = (id) => `<button class="agent game" data-game="${id}"><img src="/games/${id}.jpg" alt="" width="640" height="400" loading="lazy"><span><b>${t(GAMES[id].n)}</b><small>${t(GAMES[id].d)}</small>${tags(id)}</span></button>`;
@@ -82,7 +82,7 @@ export function arcade(x) {
   /** o.duel: a friend's challenge. o.dealt: voices that are already chosen. o.room: a live race. */
   async function play(id, o = {}) {
     if (!GAMES[id]) return hub(); x.nav('guess'); x.view(() => play(id), 'play'); const foe = o.duel?.players[0];
-    show(`<div class="arcade${GAMES[id].nolives ? ' nolives' : ''}" data-g="${id}"><canvas aria-hidden="true"></canvas><div class="hud"><div class="lives" id="lives" role="img"></div><b id="toast" aria-live="assertive"></b><div class="points"><span class="sr">${t('gmScore')}</span><b id="pts">0</b></div></div><div class="wave" id="wave" aria-hidden="true">${'<i></i>'.repeat(9)}</div><b id="count" aria-live="assertive"></b><button id="quit" aria-label="${t('gmPause')}"><i></i><i></i></button><div id="pad"></div>
+    show(`<div class="arcade${GAMES[id].nolives ? ' nolives' : ''}${id === 'heist' ? ' noskip' : ''}" data-g="${id}"><canvas aria-hidden="true"></canvas><div class="hud"><div class="lives" id="lives" role="img"></div><b id="toast" aria-live="assertive"></b><div class="points"><span class="sr">${t('gmScore')}</span><b id="pts">0</b></div></div><button class="wave" id="wave" tabindex="-1" aria-label="${t('gmL1')}">${'<i></i>'.repeat(9)}<em aria-hidden="true">⏭</em></button><b id="count" aria-live="assertive"></b>${GAMES[id].cues && !GAMES[id].flat ? `<ul class="rules" id="rules" aria-hidden="true">${Object.entries(GAMES[id].cues).map(([e, w]) => `<li data-r="${e}">${face(e)}<b>${t(w)}</b></li>`).join('')}</ul>` : ''}<button id="quit" aria-label="${t('gmPause')}"><i></i><i></i></button><div id="pad"></div>
       <div class="cover" id="cover" style="background-image:url(/games/${id}.jpg)"><div><h1>${t(GAMES[id].n)}</h1>${foe ? `<p class="dare">${t('duBeat').replace('{n}', `<b>${esc(foe.name || words('duFr'))}</b>`).replace('{s}', `<b>${foe.score}</b>`)}</p><p class="note">${t('duL')}</p>` : ''}${GAMES[id].cues ? chips(id) : `<p>${t(GAMES[id].d)}</p>`}<p class="note">${GAMES[id].clock ? `${t('gmTime')} ` : ''}${t('gmSound')}</p>${box.get('nick', '') ? '' : nameField()}<button class="go" id="st">${t('gmStart')}</button><button class="quiet" id="bk">${t('gmMore')}</button></div></div></div>`, false);
     document.body.classList.add('gaming'); const here = x.screen(), alive = () => here === x.screen(); let ready = prepare(id, o); $('#bk').onclick = hub; $('#quit').hidden = true; $('#main').focus({ preventScroll: true });
     const start = async () => {
@@ -92,7 +92,7 @@ export function arcade(x) {
         await mix.open(); mix.load([...CORE, ...GAMES[id].fx]); const [mod, d] = await Promise.all([import(`/game-${id}.js`), ready.catch(() => prepare(id, o))]);
         // One voice of each feeling is enough to begin. The others join while the player practises and plays. In a challenge everyone needs the same ones, so it waits for all.
         const same = Boolean(o.duel || o.room), voices = Object.fromEntries(await Promise.all(Object.entries(d.voices).map(async ([e, ids]) => { const list = [], add = (c) => { list.push(c); list.sort((p, q) => ids.indexOf(p.id) - ids.indexOf(q.id)); }, all = ids.map((v) => mix.maybe(v).then((c) => { if (c && alive()) add(c); return c || Promise.reject(new Error('missing')); })), rest = Promise.allSettled(all); await (same ? rest : Promise.any(all).catch(() => rest)); return [e, list]; }))), say2 = Object.fromEntries(await Promise.all(Object.entries(d.say).map(async ([k, v]) => [k, v && await mix.maybe(v)])));
-        if (!alive()) return; if (!o.room) await practise(id, voices, id === 'daily', alive); if (!alive()) return;
+        if (!alive()) return; if (!o.room) await practise(id, id === 'daily' ? await samples() : voices, alive); if (!alive()) return;
         $('#cover').hidden = true; begin(id, d, mod.default, voices, say2, alive, o);
       } catch (e) { if (!alive()) return; ready = prepare(id, o); b.disabled = false; b.textContent = words('gmStart'); fail(e); }
     };
@@ -119,16 +119,17 @@ export function arcade(x) {
   }
   const rooms = liveRooms({ ...x, words, games: { play, hub, nameField, keepName }, tell });
 
-  /** Before the first run of a game: tap a face and hear how that feeling sounds in this language. The voices of the Daily Challenge are not given away. */
-  async function practise(id, voices, hidden, alive) {
-    const list = hidden ? [] : Object.keys(voices).filter((e) => voices[e].length), key = `ears:${id}:${x.lang()}`; if (list.length < 2 || box.get(key)) return;
+  /** Before the first run of a game: tap a face and hear how that feeling sounds in this language. */
+  const samples = async () => { if (box.get(`ears:daily:${x.lang()}`)) return {}; try { const { clips } = await api('sample?lang=' + x.lang()), got = await Promise.all(Object.entries(clips || {}).map(async ([e, v]) => [e, [await mix.maybe(v)].filter(Boolean)])); return Object.fromEntries(got); } catch { return {}; } }; // the Daily Challenge practises with the example line of the first screen, never with its own voices
+  async function practise(id, voices, alive) {
+    const list = Object.keys(voices).filter((e) => voices[e].length), key = `ears:${id}:${x.lang()}`; if (list.length < 2 || box.get(key)) return;
     const c = $('#cover'); c.innerHTML = `<div><h2>${t(GAMES[id].n)}</h2><p>${t(GAMES[id].d)}</p><p class="step">${t('gmWarm')}</p><div class="ears">${list.map((e) => `<button data-e="${e}">${face(e)}<b>${feel(e)}</b></button>`).join('')}</div><button class="go" id="rdy">${t('gmReady')}</button></div>`; c.scrollTop = 0; let now = null;
     $$('[data-e]', c).forEach((b) => { b.onclick = () => { now?.stop(); $$('[data-e]', c).forEach((o) => o.classList.toggle('on', o === b)); const v = voices[b.dataset.e]; now = say(v[Math.floor(Math.random() * v.length)], { onend: () => b.classList.remove('on') }); }; });
     await new Promise((r) => { const gone = setInterval(() => { if (!alive()) { clearInterval(gone); r(); } }, 300); $('#rdy').onclick = () => { clearInterval(gone); r(); }; }); now?.stop(); if (alive()) { box.set(key, 1); c.innerHTML = ''; }
   }
 
   function begin(id, d, game, voices, lines, alive, o) {
-    let score = 0, lives = 3, helped = false, over = false, toastAt = 0, rand = dice(d.seed, 'run'); const { run } = d, named = [], react = [], cues = [], stats = [], more = {}, pad = $('#pad'), off = new AbortController(), on = (el, type, fn) => el.addEventListener(type, fn, { signal: off.signal }), choose = chooser(d.lines), wave = [...$('#wave').children];
+    let score = 0, lives = 3, helped = false, over = false, toastAt = 0, rand = dice(d.seed, 'run'); const { run } = d, named = [], react = [], cues = [], stats = [], more = {}, pad = $('#pad'), off = new AbortController(), on = (el, type, fn) => el.addEventListener(type, fn, { signal: off.signal }), choose = chooser(d.lines), wave = [...$('#wave').querySelectorAll('i')]; $('#wave').onclick = () => { if (k.alive() && !k.held()) mix.skip(); };
     const hearts = () => { $('#lives').innerHTML = [0, 1, 2].map((i) => `<i class="${i < lives ? '' : 'gone'}">${HEART}</i>`).join(''); $('#lives').setAttribute('aria-label', `${lives} / 3`); }; hearts();
     const k = {
       canvas: $('.arcade canvas'), box: $('.arcade'), pad, voices, lines, run, named, react, FX, sfx, face, calm: calm(), t, words, feel, esc, api, session, lang: x.lang, notice: x.notice, toWav: x.toWav, base64: x.base64, fail, alive: () => alive() && !over, held: () => document.body.classList.contains('held'), store: box, engine: () => mix.engine(), beep: (...a) => mix.beep(...a), noise: (make, rate) => mix.noise(make, rate), clock, more, rivals: (o.duel?.players || []).filter((p) => !p.me && p.trace?.length).slice(0, 1), room: o.room, trace: null,
@@ -136,14 +137,14 @@ export function arcade(x) {
       /** The same luck for two friends in one challenge: `rand` for things that happen in order, `dice` for one named thing. */
       rand: () => rand(), dice: (name) => dice(d.seed, name),
       /** Whether the player did what the feeling asked for. This is counted for the results, without a name. */
-      cue(e, ok) { cues.push([e, ok ? 1 : 0]); },
+      cue(e, ok) { cues.push([e, ok ? 1 : 0]); const r = $('#rules'); if (!r) return; const li = r.querySelector(`[data-r=${e}]`); if (li) { li.classList.remove('yes', 'no'); void li.offsetWidth; li.classList.add(ok ? 'yes' : 'no'); setTimeout(() => li.classList.remove('yes', 'no'), 1400); } },
       /** A line on the result card. */
       stat(label, value, best) { stats.push([label, value, best]); },
       add(n) { score = Math.max(0, score + n); const p = $('#pts'); p.textContent = score; p.classList.remove('up'); void p.offsetWidth; p.classList.add('up'); },
       toast(text, tone = '') { const b = $('#toast'); b.textContent = text; b.className = tone; void b.offsetWidth; b.classList.add('on'); clearTimeout(toastAt); toastAt = setTimeout(() => b.classList.remove('on'), 1500); },
       /** Three, two, one. The word comes from the game. */
       async count(go, from = 3) { const c = $('#count'), step = async (text, f, d) => { c.textContent = text; c.className = ''; void c.offsetWidth; c.className = 'on'; mix.beep([[f, d]], 'triangle', .16); }; for (let i = from; i > 0; i--) { if (!k.alive()) return; step(i, 440, .16); await k.wait(850); } if (!k.alive()) return; step(go, 880, .4); setTimeout(() => { c.className = ''; c.textContent = ''; }, 900); },
-      say(clip, p = {}) { return clip && k.alive() ? mix.say(clip, { ...p, over: true }) : null; },
+      say(clip, p = {}) { return clip && k.alive() ? mix.say(clip, p) : null; },
       /** One voice, and nobody else is speaking any more. */
       only(clip, p) { return clip && k.alive() ? mix.say(clip, p) : null; },
       decode: async (buf) => Mixer.shape('live', await mix.ear.decodeAudioData(buf)), hush: () => mix.hush(),
@@ -172,7 +173,7 @@ export function arcade(x) {
       $$('[data-vol]', c).forEach((i) => { i.oninput = () => mix.volume(i.dataset.vol, Number(i.value)); });
       const back = () => { c.hidden = true; c.innerHTML = ''; pause(false); }; $('#kp').onclick = back; $('#kp').focus(); if ($('#fs')) $('#fs').onclick = () => { back(); k.end(); }; $('#lv').onclick = () => { pause(false); hub(); };
     };
-    const show2 = () => { if (!alive() || over) { wave.forEach((i) => { i.style.transform = ''; }); $('#wave')?.classList.remove('on'); return; } const b = mix.bars(9); $('#wave').classList.toggle('on', mix.on.size > 0); wave.forEach((i, n) => { i.style.transform = `scaleY(${.18 + b[n] * .82})`; }); requestAnimationFrame(show2); }; requestAnimationFrame(show2);
+    const show2 = () => { if (!alive() || over) { wave.forEach((i) => { i.style.transform = ''; }); $('#wave')?.classList.remove('on'); return; } const b = mix.bars(9); $('#wave').classList.toggle('on', mix.on.size > 0); $('#rules')?.classList.toggle('hear', mix.on.size > 0); wave.forEach((i, n) => { i.style.transform = `scaleY(${.18 + b[n] * .82})`; }); requestAnimationFrame(show2); }; requestAnimationFrame(show2);
     mix.place(GAMES[id].bed); stopGame = () => { document.body.classList.remove('held'); off.abort(); }; on(document, 'visibilitychange', () => (document.hidden ? mix.pause(true) : !k.held() && mix.pause(false))); try { game(k); } catch (e) { console.error(e); fail(new Error(NO3D)); }
   }
 
@@ -218,5 +219,5 @@ export function arcade(x) {
     const d = /^#duel=([A-Za-z0-9]{5})$/.exec(hash || ''); if (d) return () => openDuel(d[1].toUpperCase()); const q = /^#room(?:=([A-Za-z0-9]{4}))?$/.exec(hash || ''); if (q) return () => rooms.lobby(q[1]?.toUpperCase());
     const m = /^#play=([a-z]+)(?:\.([a-z]+))?$/.exec(hash || ''); if (!m || !GAMES[m[1]]) return null; return () => { if (m[2] && Object.hasOwn(LANGUAGES, m[2])) x.setLang(m[2]); return play(m[1]); };
   }
-  return { hub, best, play, star, card: goals.card, tiles: () => ['daily', 'odd', 'twist', 'hunt', 'bluff', 'pairs', 'typing', 'roast', ...rest()].slice(0, 8).map(tile).join(''), open: () => { openTiles(); openStar(); }, fromLink, hush: () => mix.hush(), leave: () => { mix.leave(); stopGame?.(); stopGame = null; rooms.leave(); } };
+  return { hub, best, play, nameField, keepName, star, card: goals.card, tiles: () => ['daily', 'odd', 'twist', 'hunt', 'bluff', 'pairs', 'typing', 'roast', ...rest()].slice(0, 8).map(tile).join(''), open: () => { openTiles(); openStar(); }, fromLink, hush: () => mix.hush(), leave: () => { mix.leave(); stopGame?.(); stopGame = null; rooms.leave(); } };
 }

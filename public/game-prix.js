@@ -71,7 +71,7 @@ export default function prix(k) {
   const base = document.createElement('canvas'); base.width = 168; base.height = 112; { const g = base.getContext('2d'); g.lineWidth = 7; g.strokeStyle = '#ffffff'; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i <= 90; i++) g.lineTo(...spot({ s: (i / 90) * len })); g.stroke(); g.lineWidth = 3; g.strokeStyle = '#9fb0c9'; g.stroke(); }
   // ---- the player
   let phase = 'grid', ms = 0, charge = .34, rush = 0, nitro = 0, braking = false, spin = 0, wob = 0, hopV = 0, hopY = 0, done = 0, ev = null, talk = null, step = 0, hot = 0, got = 0, row = 0, slow = 1, drawn = 0, puff = 0, place = 4, lapAt = 0, best = 0, saved = 0, ran = false; const trace = [], motor = k.engine(), key = { steer: false, boost: false, brake: false };
-  const touch = (what) => { if (ev && ev.t0 !== undefined) ev[what] = true; };
+  let acted = false, right = 0, asked = 0; const touch = (what) => { acted = true; if (ev && ev.t0 !== undefined) ev[what] = true; };
   const steer = (by) => { if (phase !== 'go' || spin > 0) return; const to = Math.max(-1, Math.min(1, lane + by)); if (to === lane) return; lane = to; touch('steer'); k.sfx('pop', .2); };
   const boost = () => { if (phase !== 'go' || spin > 0) return; touch('boost'); if (ev?.e === 'happy' && talk && talk.time() > talk.clip.onset) { rush = 2.1; k.sfx('good', .4); return; } if (charge >= .333) { charge -= .3333; nitro = 1.15; k.sfx('flap', .5); } };
   const pad = (id, label, keys, down, up) => k.button(id, label, keys, down, up).b; k.pad.classList.add('drive');
@@ -81,19 +81,20 @@ export default function prix(k) {
 
   const hope = [1.75, 1.4, 1.15];
   function speak(q) {
-    const list = k.voices[q.e] || [], lap = Math.floor(q.s / len), c = k.any(list, k.dice(`v${step}`)); step++; if (!c) return; ev = { ...q, lane, t0: undefined }; talk = k.only(c); if (!talk) { ev = null; return; } pilot.level = () => talk?.level() || 0; ev.at = q.s + (CRUISE + lap) * (Math.max(c.end * .72, c.onset + .45) + hope[Math.min(2, lap)]); set(smoke, ev.at + 3, 0); smoke.scale.setScalar(1); smoke.gone = 0; [herd, block, oily].forEach((o) => { o.visible = false; });
+    const list = k.voices[q.e] || [], lap = Math.floor(q.s / len), c = k.any(list, k.dice(`v${step}`)); step++; if (!c) return; ev = { ...q, lane, t0: undefined }; talk = k.only(c); if (!talk) { ev = null; return; } pilot.level = () => talk?.level() || 0; ev.at = q.s + (CRUISE + lap) * (c.end + hope[Math.min(2, lap)] * .72); set(smoke, ev.at + 3, 0); smoke.scale.setScalar(1); smoke.gone = 0; [herd, block, oily].forEach((o) => { o.visible = false; });
   }
   /** The car has reached the smoke. Did the player do what the voice asked for? */
   function meet() {
-    const e = ev.e, ok = { happy: ev.boost && rush > 0, angry: me.v < 9.2, fear: lane !== ev.lane, confused: !ev.steer && !ev.boost && !ev.brake }[e]; k.cue(e, ok); pilot.feeling = e; setTimeout(() => { pilot.feeling = 'still'; }, 1100); const was = ev; ev = null;
+    const e = ev.e, ok = { happy: ev.boost && rush > 0, angry: me.v < 9.2, fear: lane !== ev.lane, confused: !ev.steer && !ev.boost && !ev.brake }[e]; k.cue(e, ok && acted); asked++; if (ok && acted) right++; pilot.feeling = e; setTimeout(() => { pilot.feeling = 'still'; }, 1100); const was = ev; ev = null;
     if (e === 'angry') { set(herd, was.at + 4.4, 0); herd.off = 0; } if (e === 'fear') set(block, was.at + 2.6, was.lane * LANE); if (e === 'confused') set(oily, was.at + 2.2, 0);
+    if (ok && !acted) return; // nobody is driving: keeping still by chance earns nothing
     if (ok) { row++; k.add(20); k.toast('+20', 'good'); k.FX.good(); if (e === 'angry') rush = 1.3; if (e === 'fear') nitro = 1; if (e === 'happy') { rush = 2.3; w.shake = .3; const p = at(me.s, me.x); w.pop(p.x, p.y + 1.6, p.z); } if (row && row % 4 === 0) { charge = 1; } return; }
     row = 0; if (e === 'happy') return; // a boost that nobody used costs only time
     k.toast(k.words(e === 'confused' ? 'pxN' : 'gmLost'), 'bad'); navigator.vibrate?.(80); if (e === 'confused') { wob = 1.3; me.v *= .5; k.sfx('skid', .6); return; } spin = 1.45; rush = nitro = 0; w.shake = 1; k.FX.bad(); k.sfx('bump', .8); k.sfx('horn', .4); const p = at(me.s, me.x); w.pop(p.x, p.y + 1, p.z, [0xffffff, 0xffcb3d, 0xe8503a]);
   }
   async function over() {
     phase = 'end'; done = ms; k.hush(); slow = k.calm ? 1 : .28; k.sfx('cheer', .6); if (place === 1) k.FX.good(); const lap = Math.min(best || 1e9, ms - lapAt), old = k.store.get('races', []), top = Math.min(...old.map((r) => r[0]), 1e9), t = Math.round(ms); k.more.ms = t; k.more.place = place; k.trace = trace.slice(0, 500);
-    k.add([60, 40, 20, 0][place - 1] || 0); k.add(Math.max(0, Math.round((105 - t / 1000) * 3))); k.stat(k.t('pxPl'), `${place} / ${rivals.length + 1}`, place === 1); k.stat(k.t('pxTm'), k.clock(t), t < top); k.stat(k.t('pxLapB'), k.clock(Math.round(lap))); k.stat(k.t('pxCn'), got); if (top < 1e9) k.stat(k.t('pxBest'), k.clock(Math.min(top, t))); k.store.set('races', [...old, [t, place]].slice(-20)); room?.finish({ s: me.s, x: me.x * 100, v: 0, ms: t, score: k.score });
+    const heard = asked ? right / asked : 0; /* place and time count as far as the player listened */ k.add(Math.round((([60, 40, 20, 0][place - 1] || 0) + Math.max(0, (105 - t / 1000) * 3)) * heard)); k.stat(k.t('pxPl'), `${place} / ${rivals.length + 1}`, place === 1); k.stat(k.t('pxTm'), k.clock(t), t < top); k.stat(k.t('pxLapB'), k.clock(Math.round(lap))); k.stat(k.t('pxCn'), got); if (top < 1e9) k.stat(k.t('pxBest'), k.clock(Math.min(top, t))); k.store.set('races', [...old, [t, place]].slice(-20)); room?.finish({ s: me.s, x: me.x * 100, v: 0, ms: t, score: k.score });
     k.toast(k.clock(t), 'good'); const p = at(me.s, me.x); if (place === 1) w.pop(p.x, p.y + 2.4, p.z, undefined, 34); pilot.feeling = place < 3 ? 'happy' : 'still'; await k.wait(1500); slow = 1; await k.wait(1500); if (k.alive()) k.end();
   }
   (async () => {
@@ -124,8 +125,8 @@ export default function prix(k) {
     if (herd.visible) { herd.off += dt * 2.6; herd.children.forEach((c, i) => { c.position.x = -2.7 + i * 2.7 + herd.off; c.legs.forEach((l, j) => { l.rotation.z = Math.sin(herd.off * 5 + j * 2) * .4; }); c.visible = c.position.x < 9; }); if (herd.off > 14) herd.visible = false; }
     // coins, cones and the ramp
     if (go) {
-      const q = ((me.s % len) + len) % len; for (const c of coins) if (c.lap !== lap && Math.abs(c.s - q) < .9 && Math.abs(c.x - me.x) < .95 && hopY < 1.2) { c.lap = lap; got++; charge = Math.min(1, charge + .09); k.add(2); k.FX.pick(); }
-      for (const c of posts) if (c.lap !== lap && Math.abs(c.s - q) < .9 && Math.abs(c.x - me.x) < .9 && hopY < .5) { c.lap = lap; me.v *= .62; w.shake = .5; k.sfx('bump', .6); c.fly = 1; } if (jump.lap !== lap && Math.abs(jump.s - q) < 1 && Math.abs(jump.x - me.x) < .9) { jump.lap = lap; hopV = 6.4; hopY = .3; k.add(5); k.toast('+5', 'good'); k.sfx('flap', .5); }
+      const q = ((me.s % len) + len) % len; for (const c of coins) if (c.lap !== lap && Math.abs(c.s - q) < .9 && Math.abs(c.x - me.x) < .95 && hopY < 1.2) { c.lap = lap; got++; charge = Math.min(1, charge + .09); if (acted) k.add(2); k.FX.pick(); }
+      for (const c of posts) if (c.lap !== lap && Math.abs(c.s - q) < .9 && Math.abs(c.x - me.x) < .9 && hopY < .5) { c.lap = lap; me.v *= .62; w.shake = .5; k.sfx('bump', .6); c.fly = 1; } if (jump.lap !== lap && Math.abs(jump.s - q) < 1 && Math.abs(jump.x - me.x) < .9) { jump.lap = lap; hopV = 6.4; hopY = .3; if (acted) { k.add(5); k.toast('+5', 'good'); } k.sfx('flap', .5); }
       if (lap > saved) { best = Math.min(best || 1e9, ms - lapAt); lapAt = ms; saved = lap; if (lap < LAPS) { k.toast(`${k.words('pxLap')} ${lap + 1} / ${LAPS}`); k.sfx('chime', .4); } } if (me.s >= goal) over();
     }
     const near = me.s, t = performance.now() / 1000; for (const c of coins) { let q = c.s - (((near % len) + len) % len); if (q < -len / 2) q += len; const on = c.lap !== lap && q > -4 && q < 70; if (on || c.on) { const p = at(c.s, c.x); gold.set(c.i, on ? [0, .56, .08, .56, p.x, p.y + .62, p.z, p.yaw + t * 3, Math.PI / 2] : [0, 0, 0, 0, 0, -5, 0]); } c.on = on; }

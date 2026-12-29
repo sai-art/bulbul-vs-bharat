@@ -20,19 +20,19 @@ export function show(k, colours, look) {
 export function faces(k, list, pick) {
   const row = document.createElement('div'); row.className = `faces n${list.length}`; row.innerHTML = list.map((e) => `<button data-e="${e}" disabled>${k.face(e)}<b>${k.feel(e)}</b></button>`).join(''); k.pad.append(row); const all = [...row.children];
   all.forEach((b) => { b.onclick = () => { if (!b.disabled && !k.held()) pick(b.dataset.e, b); }; }); k.on(window, 'keydown', (e) => { const b = all[Number(e.key) - 1]; if (b && !b.disabled && !e.repeat && !k.held()) pick(b.dataset.e, b); });
-  return { row, all, lock: (x) => all.forEach((b) => { b.disabled = x; }), mark: (e, c) => { const b = all.find((q) => q.dataset.e === e); b.classList.add(c); setTimeout(() => b.classList.remove(c), 650); } };
+  return { row, all, pick: (e) => { const b = all.find((q) => q.dataset.e === e); b.classList.add('mine'); setTimeout(() => b.classList.remove('mine'), 900); }, lock: (x) => all.forEach((b) => { b.disabled = x; }), mark: (e, c) => { const b = all.find((q) => q.dataset.e === e); b.classList.add(c); setTimeout(() => b.classList.remove(c), 650); } };
 }
 export default function echo(k) {
   const trees = [], st = show(k, KINDS.map((e) => COLOUR[e]), { sky: 0xbfe6ff, ground: 0x8fd0a0, light: 1, grass: 200 }); for (let i = 0; i < 6; i++) { const g = tree(2.1 + (i % 3) * .35, [0x58b368, 0x79c257, 0x3f9c6b][i % 3]); g.position.set((i % 2 ? 1 : -1) * (4.6 + (i % 3) * 1.1), 0, -3 - i * 1.1); st.w.scene.add(g); trees.push(g); } [[-6, 7], [1, 8.4], [7, 7.2]].forEach(([x, y]) => { const c = cloud(1.2); c.position.set(x, y, -15); st.w.scene.add(c); });
   const dots = document.createElement('div'); dots.className = 'prog'; k.box.append(dots); let said = [], row = [], at = 0, len = 2, last = null, open = false;
   const f = faces(k, KINDS, async (e) => {
-    if (!open) return; more.hidden = true; const want = row[at], i = KINDS.indexOf(want); f.mark(e, e === want ? 'yes' : 'no'); st.light(i); st.bird.feeling = want; dots.children[at].style.background = `#${COLOUR[want].toString(16).padStart(6, '0')}`;
-    if (e !== want) { open = false; f.lock(true); f.mark(want, 'yes'); k.FX.bad(); st.w.shake = .5; k.toast(`${k.feel(want).replace(/<[^>]+>/g, ' ')}`, 'bad'); await k.wait(1500); if (!(await k.miss())) return; len = Math.max(2, row.length - 1); row = []; said = []; return play(); }
+    if (!open) return; const want = row[at], i = KINDS.indexOf(want); f.mark(e, e === want ? 'yes' : 'no'); st.light(i); st.bird.feeling = want; dots.children[at].style.background = `#${COLOUR[want].toString(16).padStart(6, '0')}`;
+    if (e !== want) { open = false; more.hidden = true; f.lock(true); f.mark(want, 'yes'); k.FX.bad(); st.w.shake = .5; k.toast(`${k.feel(want).replace(/<[^>]+>/g, ' ')}`, 'bad'); await k.wait(1500); if (!(await k.miss())) return; len = Math.max(2, row.length - 1); row = []; said = []; return play(); }
     k.sfx('chime', .4, .85 + at * .06); if (++at < row.length) return;
-    open = false; f.lock(true); k.add(row.length); k.FX.good(); k.toast(`+${row.length}`, 'good'); st.bird.feeling = 'happy'; st.jump = 1; st.w.pop(0, 2.6, 1); len = Math.min(12, row.length + 1); await k.wait(1300); if (k.alive()) play();
+    open = false; f.lock(true); more.hidden = true; k.add(row.length * 5); k.FX.good(); k.toast(`+${row.length * 5}`, 'good'); st.bird.feeling = 'happy'; st.jump = 1; st.w.pop(0, 2.6, 1); len = Math.min(12, row.length + 1); await k.wait(1300); if (k.alive()) play();
   });
-  // Hear the row once more, as often as you like, before the first tap.
-  const more = document.createElement('button'); more.className = 'quiet more'; more.innerHTML = k.t('again'); more.hidden = true; k.pad.append(more); more.onclick = () => { if (!open || at || k.held()) return; open = false; more.hidden = true; f.lock(true); play(); };
+  // Hear the row once more, as often as you like. The tapping starts again from the first one.
+  const more = document.createElement('button'); more.className = 'quiet more'; more.innerHTML = k.t('again'); more.hidden = true; k.pad.append(more); more.onclick = () => { if (!open || k.held()) return; open = false; more.hidden = true; f.lock(true); play(); };
   async function play() {
     while (row.length < len) { const last2 = row.slice(-2), pool = KINDS.filter((e) => (e !== 'fear' || row.length > 3) && !(last2.length === 2 && last2[0] === e && last2[1] === e)); row.push(k.any(pool)); } at = 0; st.bird.feeling = 'still'; dots.innerHTML = row.map(() => '<i></i>').join(''); k.toast(k.words('gmL1')); await k.wait(650);
     for (const [i, e] of row.entries()) { if (!k.alive()) return; const list = k.voices[e], c = said[i] ||= k.any(list.length > 1 ? list.filter((v) => v !== last) : list); last = c; dots.children[i]?.classList.add('on'); st.say(c); await st.heard(); dots.children[i]?.classList.remove('on'); await k.wait(170); }

@@ -5,7 +5,7 @@ import { birdie } from '/flat.js';
 
 const KINDS = [['M', '🤝'], ['C', '📞'], ['F', '🎯'], ['E', '🌇']], IN = 4000, OUT = 6000;
 export function takeBreak(x) {
-  const { $, $$, t, show } = x, audio = new Audio(); let timers = [];
+  const { $, $$, t, show } = x, audio = x.sound.extra(); let timers = [];
   const hush = () => { timers.forEach(clearTimeout); timers = []; audio.pause(); }, say = (k) => { x.sound.stop(); audio.src = `/api/audio?zone=${x.ui()}.${k}`; audio.play().catch(() => { /* the words are on the screen */ }); };
   const card = (cls = '') => `<button class="zonecard rest ${cls}" data-zone="break"><i aria-hidden="true">🌿</i><span><b>${t('rsT')}</b><small>${t('rsL')}</small></span></button>`;
   function start() {

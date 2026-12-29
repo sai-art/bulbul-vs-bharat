@@ -38,7 +38,7 @@ export function makeTask(kind, age, lang, other, last = '') {
 }
 
 export function kidsZone(x) {
-  const { $, $$, esc, t, show, api, feel } = x, words = (k) => UI[x.ui()][k], audio = new Audio(), rounds = { n: 0 };
+  const { $, $$, esc, t, show, api, feel } = x, words = (k) => UI[x.ui()][k], audio = x.sound.extra(), rounds = { n: 0 };
   /** A voice is a bonus: when it is not there, the screen still says everything in words. */
   const hush = () => { audio.pause(); audio.onended = null; }, voice = (name) => { x.sound.stop(); audio.src = '/api/audio?zone=' + name; return audio.play().then(() => true, () => false); }, line = (k) => voice(`${x.ui()}.${k}`);
   const card = (cls = '') => `<button class="zonecard kids ${cls}" data-zone="kids"><i aria-hidden="true">🥭🐦📖</i><span><b>${t('kdT')}</b><small>${t('kdL')}</small></span></button>`;

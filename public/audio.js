@@ -33,11 +33,13 @@ export class Mixer {
   /** Says one clip. Everyone else stops, unless `over` is true. The handle knows how far it is, for the mouth and for the rules of the game. */
   say(clip, { rate = 1, pan = 0, gain = 1, onend, over = false } = {}) {
     if (!clip) return null; this.onSpeak(); if (!over) this.hush(); const ear = this.ear, s = ear.createBufferSource(), g = ear.createGain(), p = ear.createStereoPanner ? ear.createStereoPanner() : null, at = ear.currentTime; s.buffer = clip.buf; s.playbackRate.value = rate; g.gain.value = gain; if (p) p.pan.value = pan; s.connect(g); if (p) { g.connect(p); p.connect(this.voices); } else g.connect(this.voices);
-    const h = { clip, done: false, time: () => (ear.currentTime - at) * rate, level: () => (h.done ? 0 : clip.env[Math.floor(h.time() * 50)] || 0), ended: () => h.done || h.time() >= clip.end, place(q, v) { if (p) p.pan.setTargetAtTime(q, ear.currentTime, .03); g.gain.setTargetAtTime(v, ear.currentTime, .03); }, stop: () => { h.done = true; this.gone(h); try { s.stop(); } catch { /* already over */ } } };
+    const h = { clip, onend, done: false, time: () => (ear.currentTime - at) * rate, level: () => (h.done ? 0 : clip.env[Math.floor(h.time() * 50)] || 0), ended: () => h.done || h.time() >= clip.end, place(q, v) { if (p) p.pan.setTargetAtTime(q, ear.currentTime, .03); g.gain.setTargetAtTime(v, ear.currentTime, .03); }, stop: () => { h.done = true; this.gone(h); try { s.stop(); } catch { /* already over */ } } };
     s.onended = () => { const cut = h.done; h.done = true; this.gone(h); s.disconnect(); g.disconnect(); if (!cut) onend?.(); }; s.start(); this.on.add(h); this.bed?.hush(true); this.heard(clip.id); return h;
   }
   gone(h) { this.on.delete(h); if (!this.on.size) this.bed?.hush(false); }
   hush() { for (const h of [...this.on]) h.stop(); }
+  /** The player has heard enough. The game goes on as if the voice had finished by itself. */
+  skip() { for (const h of [...this.on]) { h.stop(); h.onend?.(); } }
   /** How loud the voice is right now, in a few bars. It shows that someone speaks, never what they feel. */
   bars(n = 9) { const out = Array(n).fill(0); if (!this.on.size || !this.wave) return out; const d = new Uint8Array(this.wave.fftSize); this.wave.getByteTimeDomainData(d); const step = Math.floor(d.length / n); return out.map((_, i) => { let m = 0; for (let j = 0; j < step; j++) m = Math.max(m, Math.abs(d[i * step + j] - 128)); return Math.min(1, m / 70); }); }
   /** The voices this player heard last, the newest at the end. The server deals others while there are any. */

@@ -25,7 +25,7 @@ export default function laddu(k) {
   async function choose(i) {
     if (busy || !k.alive()) return; busy = true; lock(true); again.hidden = true; const right = i === thief, b = all[thief]; b.feeling = 'fear'; b.out = true; all.forEach((x, j) => { if (j !== thief) x.feeling = right ? 'happy' : j === i ? 'sad' : 'still'; });
     if (!b.proof) { k.sfx('gasp', .5); b.proof = ball(.3, gold, 0, -1.3, 1.1); b.m.all.add(b.proof); } row.children[thief]?.classList.add('was');
-    if (right) { k.add(1); k.FX.good(); k.toast(k.words('gmYes'), 'good'); w.pop(b.x, 1.8, -.4); await k.wait(1500); } else { k.FX.bad(); w.shake = .6; k.toast(k.words('gmLost'), 'bad'); await k.wait(1700); if (!(await k.miss())) return; }
+    if (right) { k.add(10); k.FX.good(); k.toast('+10', 'good'); w.pop(b.x, 1.8, -.4); await k.wait(1500); } else { k.FX.bad(); w.shake = .6; k.toast(k.words('gmLost'), 'bad'); await k.wait(1700); if (!(await k.miss())) return; }
     if (k.alive()) deal();
   }
   cutaway = 2.2; w.look(0, 2.3, 7, 0, 1.05, -1); deal();

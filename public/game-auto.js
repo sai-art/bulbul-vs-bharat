@@ -25,7 +25,7 @@ export default function auto(k) {
   let lane = -1, x = -LANE, gate = 0, speed = 7, z = 0, left = 0, open = 1, state = 'wait', at = .7, talk = null, who = 0, tilt = 0, row = 0, spin = 0, puff = 0;
   function next() {
     gate++; speed = Math.min(13, 7 + gate * .28); open = k.rand() < .5 ? -1 : 1; who = k.rand() < .5 ? 0 : 1; const side = who ? 1 : -1, e = side === open ? 'happy' : 'fear', list = k.voices[e], c = k.any(list);
-    talk = k.only(c); birds[who].level = () => talk?.level() || 0; left = Math.max(c.end * .75, c.onset + .5) + Math.max(.75, 2 - gate * .07); z = -left * speed; state = 'come';
+    talk = k.only(c); birds[who].level = () => talk?.level() || 0; left = c.end + Math.max(.7, 1.6 - gate * .07); z = -left * speed; state = 'come';
     wall.clear(); wall.add(BLOCK[gate % BLOCK.length]()); wall.position.set(-open * LANE, 0, z); wall.visible = false; gold.forEach((g, i) => { g.position.set(open * LANE, .62, z - i * 1.3); g.visible = false; }); dust.forEach((d) => { d.position.set(d.side * LANE, 0, z + 1); d.visible = true; d.scale.setScalar(1); d.gone = 0; });
   }
   const go = (side) => () => { if (state === 'crash') return; if (lane !== side) k.sfx('pop', .25); lane = side; };

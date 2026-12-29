@@ -34,7 +34,7 @@ export default function cricket(k) {
   w.look(...home()); setTimeout(() => { if (k.alive()) bowl(); }, 500);
   w.run((dt) => {
     let run = 0;
-    if (state === 'talk' && (talk?.ended() || talk?.time() > 2.6)) { state = 'run'; at = 0; }
+    if (state === 'talk' && (!talk || talk.ended())) { state = 'run'; at = 0; }
     if (state === 'run') { at += dt; run = 3; if (at > .7) { state = 'ball'; at = 0; shot.visible = true; k.FX.step(); } }
     const bz = state === 'run' ? -10.6 + at * 2.6 : state === 'ball' || state === 'hit' || state === 'over' ? -8.8 : ease(bowler.g.position.z || -10.6, -10.6, 5, dt); bowler.g.position.set(.75, 0, bz); bowler.tick(dt, run); if (state === 'run') bowler.m.arms[0].rotation.x = -at * 8;
     if (state === 'ball') {
