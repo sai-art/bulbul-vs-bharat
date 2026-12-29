@@ -486,3 +486,8 @@ test('a line that the translator leaves in English is tried again, and a line al
     calls.length = 0; assert.equal(await ask('నువ్వంటే నాకు ఇష్టం', 'te'), 'నువ్వంటే నాకు ఇష్టం'); assert.deepEqual(tried(), []);
   } finally { mock.moved = null; }
 });
+test('the first page asks for every file it needs at once, and only those', async () => {
+  const { readFileSync } = await import('node:fs'), read = (f) => readFileSync(new URL(`../public${f}`, import.meta.url), 'utf8'), need = new Set();
+  (function follow(f) { if (need.has(f)) return; need.add(f); for (const m of read(f).matchAll(/^\s*(?:import|export)\b[^'"();]*?from\s*'\.?(\/[^']+)'/gm)) follow(m[1]); })('/app.js'); need.delete('/app.js');
+  assert.ok(need.size > 20); assert.deepEqual([...read('/index.html').matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]).sort(), [...need].sort());
+});
