@@ -8,6 +8,7 @@ import { CALLABLE, callsPerDay, guessMood, ticket } from '../lib/live.js';
 import { Stop, dailyCap, handler, limit, sessionOf } from '../lib/http.js';
 import { carry, converse, dictate, feelingOf, guard, hear, readPage, secondCheck, speakReply } from '../lib/sarvam.js';
 import { count } from '../lib/metrics.js';
+import { twist } from '../lib/twist.js';
 import { many, one } from '../lib/store.js';
 import { learned, settings } from '../lib/teach.js';
 import { split } from '../lib/team.js';
@@ -48,8 +49,9 @@ async function talk(req) {
   const notice = await guard(message, mine ? `${mine.name}: ${mine.job}` : AGENTS[agent].job, before.at(-1)?.text || '', page);
   if (notice !== 'ok') return { heard: message, notice };
   const ask = { agent, lang, own: mine, now, past: before, message, page, team: req.body.team === true, worry: Number.isInteger(req.body.worry) ? req.body.worry : undefined };
-  const last = before.findLast((m) => !m.me)?.text || ''; let reply = readReply(agent, await converse(ask), now, last) || readReply(agent, await converse(ask), now, last), checked = false;
-  if (!reply) throw new Error('Sarvam 105B gave no usable reply');
+  const last = before.findLast((m) => !m.me)?.text || ''; const once = async (spare) => { try { const raw = await converse(ask, spare), r = readReply(agent, raw, now, last); if (!r) console.warn(`${spare ? 'The spare model' : 'Sarvam 105B'} gave no usable reply: ${raw.length} letters, ${raw.slice(0, 160)}`); return r; } catch (e) { console.warn(e.message); return null; } };
+  let reply = (await once(false)) || (await once(true)) || (await once(false)), checked = false;
+  if (!reply) throw new Stop(503, 'Bulbul is very busy right now. Send it once more.');
   if (CHECKED.includes(agent)) {
     const check = (r) => secondCheck({ message, page, reply: r, job: mine ? mine.job : agent }).catch((e) => { console.error(e.message); return null; });
     const first = await check(reply); checked = first?.ok === true;
@@ -155,6 +157,7 @@ export default handler('POST', async (req, res) => {
   if (what === 'talk') return talk(req);
   if (what === 'page') return page(req);
   if (what === 'say') return say(req);
+  if (what === 'twist') return twist(req);
   if (what === 'coach') return threeWays(req);
   if (what === 'team') return team(req);
   if (what === 'call') return call(req);
