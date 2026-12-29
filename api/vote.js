@@ -32,7 +32,7 @@ export default handler('POST', async (req) => {
   // The page counts a visit, a share or an install for the owner's dashboard. It sends no name and no address.
   if (req.body.event !== undefined) { await limit(req, 'event', 6000); return note({ ...req.body, session }); }
   // One guess in the Daily Challenge. The server holds the answers.
-  if (req.body.daily !== undefined) { await limit(req, 'daily', 3000); return dailyGuess(req.body.daily || {}, session); }
+  if (req.body.daily !== undefined) { const [, out] = await Promise.all([limit(req, 'daily', 3000), dailyGuess(req.body.daily || {}, session)]); return out; }
   // The Games section sends a finished run, or a nickname for the scoreboard.
   if (req.body.run !== undefined) { await limit(req, 'run', 3000); const { run, score, react, named, cues, trace, more } = req.body; return finish({ run, score, react, named, cues, trace, more, session }); }
   // Live rooms. Saying where you are happens every second, so only opening and joining rooms is counted here.
