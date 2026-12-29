@@ -58,6 +58,15 @@ If Sarvam 105B does not answer, or its answer cannot be read, a second model fro
 
 A score can be shared as a picture that is drawn on the phone. Every game gets harder in levels. Three small challenges change each day, and a rank from Little chick to Raja grows with play. Both stay on the phone. A name or nickname is needed before the first game, and one tap on the dice picks one.
 
+## Changed after people played it
+
+- **One voice at a time.** Games never layer voices, a second open tab goes quiet when this one speaks, and any voice can be skipped with one tap.
+- **Fair clocks.** In the Daily Challenge, Blindfold, Auto Rush, Kite Fight, Gully Cricket and the race, the time to answer starts when the voice has finished.
+- **Points for listening.** In the race, place and time count only as far as the player heard the voices right. A race without touching anything gives 0.
+- **Scores that compare.** Who Took the Laddu, Feeling Echo and Blindfold now use the same scale as the other games.
+- **Less guessing about the rules.** The meaning of each feeling stays on the screen while you play, and the Daily Challenge lets you hear the five feelings first.
+- **Someone else's turn?** Tap the name on the first screen: change the name or the language, or start as a new player.
+
 ## Install it like an app
 
 On Android and on computers, the first screen shows an **Install the app** button when the browser offers it. On an iPhone, tap Share and then Add to Home Screen. The whole app is about 3 MB.
@@ -90,6 +99,15 @@ Finding out that a voice is weak is only half of the work. This part finds the f
 - Links open in a language: `/#teach=te`, `/#teach=hi`.
 
 **Limits.** One line and one AI voice for each language, so a recipe is a lead and not a law. Visitors choose to take part, and a visitor is recognised only by a random number kept in the browser.
+
+## Save Midnight: a story you talk your way through
+
+It is 31 December, 11:48 PM, and the village clock has stopped. Three people can help, but none of them wants to: an angry auto driver, a little bird who is scared of the dark, and an old watchmaker who thinks nobody needs her. There are no buttons with answers. You type or speak **your own words, in your own language**, and every message takes one minute.
+
+- **Sarvam 105B** plays each person, reacts to what you really said, and judges how well it touched them. It picks one word (cruel, weak, okay, good, great) and our server turns the word into trust, so nobody can ask for points.
+- **Saaras** or **Dictate** hears you when you speak. **Bulbul** gives every person a voice, which changes from angry to happy as you win them over.
+- At midnight Sarvam 105B tells **your** story, made from your own messages, and Bulbul reads it out.
+- It has a 3D night village and a drawn version for devices without 3D. The story is the same.
 
 ## Games you play by ear
 
