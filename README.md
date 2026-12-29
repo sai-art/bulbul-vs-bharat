@@ -8,6 +8,8 @@ Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 
 **[Play it](https://bulbul-vs-bharat.vercel.app)** (free, no sign-up) or **[watch the demo](https://youtu.be/ChkJDyl65ws)**
 
+**The story so far, in posts:** LinkedIn: [the first day](https://www.linkedin.com/feed/update/urn:li:activity:7542191084798496768/) and [the 3D race](https://www.linkedin.com/posts/hrharipavan_sarvamyearendhackathon-share-7543220197982093312-l9JV/). X: [joining the hackathon](https://x.com/SaiPava44291119/status/2136358288199737449), [four games without coding knowledge](https://x.com/SaiPava44291119/status/2137047905093746729) and [five days, one idea](https://x.com/SaiPava44291119/status/2137753135628316829).
+
 [![The first screen: a 3D bulbul bird, the question Which feeling do you hear, three faces to tap, and the games.](public/demo/share.png)](https://bulbul-vs-bharat.vercel.app)
 
 ## Try it in one minute
