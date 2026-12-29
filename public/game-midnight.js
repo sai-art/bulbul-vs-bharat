@@ -32,7 +32,7 @@ export default async function midnight(k) {
     try {
       const got = await reply(role, what, past.slice(-6)), { r } = got; stop(); if (!k.alive()) return;
       if (r.notice) { line.className = 'talk'; line.innerHTML = k.notice(r.notice); world.feel('still'); form.hide(); return; } // a message that needs care ends the story here
-      left--; clock(); past.push({ me: true, text: r.heard }, { me: false, text: r.say }); const rise = r.action?.kind === 'trust' ? r.action.rise : 12; won = Math.max(0, won + rise); meter(); if (rise >= 32) said[role] = r.heard; else said[role] ||= r.heard;
+      left--; clock(); past.push({ me: true, text: r.heard }, { me: false, text: r.say }); const rise = r.action?.kind === 'trust' ? r.action.rise : ({ happy: 46, confused: 32 }[r.feeling] ?? 18); /* sometimes the score is missing: then the feeling of the answer shows how well it went */ won = Math.max(0, won + rise); meter(); if (rise >= 32) said[role] = r.heard; else said[role] ||= r.heard;
       if (rise > 15) { k.sfx('magic', .35); k.toast(rise > 40 ? '💛💛💛' : rise > 25 ? '💛💛' : '💛', 'good'); } else if (rise < 0) k.sfx('bad', .3);
       const yes = won >= GOAL; if (yes) { friends++; k.add(30); meter(); if (role + 1 < PEOPLE && left > 0) { next = first(role + 1); next.catch(() => {}); } }
       await speak(got, yes ? 'happy' : r.feeling === 'calm' ? 'still' : r.feeling, yes || left <= 0); if (!k.alive()) return;
