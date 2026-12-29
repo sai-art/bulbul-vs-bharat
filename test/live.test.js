@@ -113,3 +113,8 @@ test('research quiz: the agent is made once, every question keeps its page, an i
     calls.length = 0; mock.managed.status = 'failed'; const [, again] = await quiz(host, 'research', { lang: 'en', about: 'Asia' }); assert.ok(!calls.some((c) => c.path.endsWith('/v2/agents')), 'the agent is used again'); assert.equal((await quiz(host, 'research', { job: again.job }))[0], 422);
   } finally { mock.managed = null; }
 });
+test('fair play: no game layers voices, a skipped voice ends like a finished one, and every note stands on its own line', async () => {
+  const { readdirSync } = await import('node:fs'), dir = new URL('../public/', import.meta.url), games = readdirSync(dir).filter((f) => /^game(s|-[a-z]+)\.js$/.test(f));
+  for (const f of games) { const s = readFileSync(new URL(f, dir), 'utf8'); assert.doesNotMatch(s, /over: true/, f); for (const line of s.split('\n')) { const note = line.split(/(?<!:)\/\/ /)[1]; if (note) assert.doesNotMatch(note, /; [\w$.]+(\(|\.| = ).*;/, `${f}: a note switches off code: ${note.slice(0, 80)}`); } }
+  const { Mixer } = await import('../public/audio.js'), m = new Mixer({ get: (k, d) => d, set() {} }); let ended = 0; m.on.add({ stop() { ended += 1; }, onend() { ended += 10; } }); m.skip(); assert.equal(ended, 11);
+});
