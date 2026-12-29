@@ -102,3 +102,14 @@ test('Tongue Twister: the server compares what Saaras heard with the line, and k
 test('every ready-made quiz can be opened as it is, in each of its languages', async () => {
   for (const sets of Object.values(PARTY)) for (const [lang, list] of Object.entries(sets)) { const questions = list.filter(([k]) => k !== 'feel').map(([kind, text, ...rest]) => ({ kind, text, seconds: 20, ...(kind === 'guess' ? { answer: rest[0] } : { options: rest, answer: 0 }) })), [st, q] = await quiz(sid(), 'open', { lang, title: 'x', questions }); assert.equal(st, 200, `${lang} ${q?.error}`); }
 });
+test('research quiz: the agent is made once, every question keeps its page, an invented page is marked, and the conversation is deleted', async () => {
+  const q = (text, url) => ({ text, options: ['Asia', 'Africa', 'Europe', 'Australia'], answer: 0, why: 'It is there.', source_title: 'Atlas', source_url: url }), host = sid();
+  mock.managed = { turn: { structuredOutput: { questions: [q('Where is India?', 'https://www.example.org/india/'), q('Where is Nepal?', 'https://made-up.example/x'), q('Where is Oman?', 'javascript:alert(1)')] }, output: [{ parts: [{ type: 'dynamic-tool', toolName: 'web_search', output: { results: [{ url: 'https://example.org/india' }] } }, { type: 'text', text: '{}' }] }] } };
+  try {
+    calls.length = 0; const [st, r] = await quiz(host, 'research', { lang: 'te', about: 'Asia', who: 'teen' }); assert.equal(st, 200); assert.match(r.job, /^[a-f0-9]{16}$/);
+    const made = calls.filter((c) => c.path.startsWith('managed')); assert.deepEqual(made.map((c) => c.path.slice(8)), ['POST /v2/agents', 'POST /v2/agents/ag1/versions', 'POST /v2/agents/ag1/deploy', 'POST /v1/conversations', 'POST /v1/responses']); assert.equal(made[0].headers.Authorization, 'Bearer test'); assert.equal(made[0].body.settings.builtin_tools.sandbox, false); assert.match(made[4].body.message.parts[0].text, /Telugu/);
+    assert.equal((await quiz(sid(), 'research', { job: r.job }))[0], 410, 'another visitor cannot read it'); assert.deepEqual((await quiz(host, 'research', { job: r.job }))[1], { waiting: true });
+    const [, done] = await quiz(host, 'research', { job: r.job }); assert.deepEqual(done.questions.map((x) => x.doubt), [false, true, true]); assert.equal(done.questions[2].source, undefined, 'only web addresses become links'); assert.equal(done.questions[0].options[done.questions[0].answer], 'Asia'); assert.ok(calls.some((c) => c.path === 'managed DELETE /v1/conversations/co1')); assert.equal((await quiz(host, 'research', { job: r.job }))[0], 410);
+    calls.length = 0; mock.managed.status = 'failed'; const [, again] = await quiz(host, 'research', { lang: 'en', about: 'Asia' }); assert.ok(!calls.some((c) => c.path.endsWith('/v2/agents')), 'the agent is used again'); assert.equal((await quiz(host, 'research', { job: again.job }))[0], 422);
+  } finally { mock.managed = null; }
+});

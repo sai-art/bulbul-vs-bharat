@@ -10,6 +10,11 @@ export function installMock() {
     if (String(url) === 'https://store.test/up') { calls.push({ path: 'upload', headers: init.headers }); return new Response('', { status: 201 }); }
     if (String(url).startsWith('https://store.test/')) return new Response(tone(2), { status: 200, headers: { 'content-type': 'audio/mpeg' } });
     if (String(url).startsWith('https://apps.sarvam.ai/api/app-runtime/')) { calls.push({ path: 'call', headers: init.headers }); if (mock.noCalls) return new Response('{}', { status: 401 }); return new Response(JSON.stringify({ url: `${process.env.MOCK_PHONE || 'wss://calls.test'}/live?token=1`, reference_id: 'ref1' }), { status: 200 }); }
+    if (String(url).startsWith('https://chat.sarvamclaw.sarvam.ai')) {
+      const path = new URL(url).pathname, body = init.body && JSON.parse(init.body), ok = (o, status = 200) => new Response(JSON.stringify(o), { status }); calls.push({ path: 'managed ' + init.method + ' ' + path, body, headers: init.headers });
+      if (path === '/v2/agents') return ok({ id: 'ag1' }); if (path === '/v1/conversations') return ok({ id: 'co1' }); if (path === '/v1/responses') { mock.looks = 0; return ok({ responseId: 're1' }, 202); }
+      if (path.endsWith('/status')) return ok({ id: 're1', status: mock.managed?.status || (mock.looks++ ? 'completed' : 'in_progress') }); if (path === '/v1/conversations/co1/responses/re1') return ok(mock.managed?.turn || { structuredOutput: { questions: [1, 2, 3].map((n) => ({ text: `Sample question ${n}?`, options: ['One', 'Two', 'Three', 'Four'], answer: 0, why: 'Sample.', source_title: 'Sample page', source_url: `https://example.org/${n}` })) }, output: [{ parts: [{ type: 'dynamic-tool', output: 'https://example.org/1 https://example.org/2' }] }] }); return ok({});
+    }
     if (!String(url).startsWith('https://api.sarvam.ai')) return real(url, init);
     const path = new URL(url).pathname, body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
     calls.push({ path, body, headers: init.headers });
