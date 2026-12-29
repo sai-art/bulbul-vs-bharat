@@ -86,6 +86,10 @@ The same line, voice and tag gave different lengths. "Okay, we will talk tomorro
 
 A player typed a line in Telugu mixed with English and got a shorter line back. When a line was already in the chosen language, asking for a translation could drop some of its words. Our game no longer sends such lines to the translator. Lines typed in English letters go to `/transliterate` instead. **Suggestion:** return a mixed line unchanged when it is already in the target language, or give a flag that says how much was kept.
 
+## A reply that never ends
+
+In our game Roast the Bot, Sarvam 105B had to return JSON with an integer that it worked out itself ("start at 100, go down by 20 to 35"). On the live site, 7 of 11 messages gave no usable JSON after two tries each. Another game with the same shape and a simpler rule answered 5 of 5. We think that the sums are the cause, but we did not see the raw replies. We replaced the number with one word from a fixed list and do the arithmetic ourselves. **Suggestion:** a warning in the docs about arithmetic inside structured output, and a clear finish reason when the reply is cut off.
+
 ## Limits
 
 - Nearly all guesses and picks are in English. One voice was tested for each language.

@@ -35,8 +35,31 @@ Create a quiz, show it on a big screen, and everyone answers on their own phone.
 - **AI draft.** Give a topic or paste notes, and pick an age group or a team at work. **Sarvam 105B** writes five questions. A second model from **Token Factory** checks the marked answers and flags the ones it doubts. The host reads and edits everything before anyone else sees it.
 - **Prism** checks names, words and open answers before they appear on the big screen. The host can remove any of them.
 - **The server keeps the answers, the clock and the points.** A phone gets the right answer only after the host closes the question.
+- **Ready-made sets:** hear the feeling, New Year party, Know India, warm-up, Bluff Master, and after a training.
 - Results can be downloaded as a table. A quiz, its names and its answers are deleted after a day.
 - One quiz holds up to 50 people. We tested this with 50 simulated phones, not yet with 50 real people.
+
+## Nine quick games
+
+These open at once and need no 3D, so they also run on older phones.
+
+- **Odd One Out:** a few birds speak. All but one have the same feeling. Find the different one.
+- **Feeling Pairs:** a memory game for the ears. Find two voices with the same feeling, whatever they say.
+- **Tongue Twister:** Bulbul says it, then you say it fast. **Saaras** writes down what it heard and the server compares every letter. The recording is not stored.
+- **Treasure Hunt:** dig on an island. Only the feeling in the voice tells how close the treasure is.
+- **Reflex Raja:** tap only when you hear the feeling in the rule. The rule changes, and the screen tries to trick you.
+- **Typing Terror:** type a funny line that Bulbul says, before the clock runs out.
+- **What Made That Sound?** Twenty everyday sounds. Eight are free recordings, and twelve are made by our own code.
+- **Bluff Master:** Bulbul says three things with the same voice. One is a bluff.
+- **Roast the Bot:** five friendly roasts against a boastful bot, played by **Sarvam 105B** and voiced by **Sarvam's latest TTS model**. The jokes are about the bot only.
+
+If Sarvam 105B does not answer, or its answer cannot be read, a second model from Token Factory answers, so an agent does not go silent.
+
+A score can be shared as a picture that is drawn on the phone. Every game gets harder in levels. Three small challenges change each day, and a rank from Little chick to Raja grows with play. Both stay on the phone. A name or nickname is needed before the first game, and one tap on the dice picks one.
+
+## Install it like an app
+
+On Android and on computers, the first screen shows an **Install the app** button when the browser offers it. On an iPhone, tap Share and then Add to Home Screen. The whole app is about 3 MB.
 
 ## Kids Zone
 
