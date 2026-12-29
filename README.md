@@ -6,7 +6,7 @@ AI voices are usually scored by machines: was the word right, was the clip loud 
 
 Built for the Sarvam Year-End Hackathon, December 2026, Beta Testers track.
 
-**[Play it](https://bulbul-vs-bharat.vercel.app)** (free, no sign-up) or **[watch the demo](https://youtu.be/reAUWBGVyBI)**
+**[Play it](https://bulbul-vs-bharat.vercel.app)** (free, no sign-up) or **[watch the demo](https://youtu.be/ChkJDyl65ws)**
 
 [![The first screen: a 3D bulbul bird, the question Which feeling do you hear, three faces to tap, and the games.](public/demo/share.png)](https://bulbul-vs-bharat.vercel.app)
 
