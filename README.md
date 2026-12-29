@@ -33,6 +33,7 @@ Create a quiz, show it on a big screen, and everyone answers on their own phone.
 - **Eight kinds of question:** one right answer, true or false, hear the feeling, guess the number, poll, rating, word cloud, and open questions where everyone can vote for the answers they like.
 - **Bulbul reads the questions aloud**, in the language of the quiz.
 - **AI draft.** Give a topic or paste notes, and pick an age group or a team at work. **Sarvam 105B** writes five questions. A second model from **Token Factory** checks the marked answers and flags the ones it doubts. The host reads and edits everything before anyone else sees it.
+- **Research quiz.** Give a topic and an agent on Sarvam **Managed Agents** (Cowork) reads the web first. Every question comes with the page it was taken from. Our server compares that address with the pages the agent really opened in its search, and flags a question whose page is not among them. The conversation is deleted as soon as the questions are read. On the live site, one run in English took 13 seconds after the agent was ready and one in Telugu took 24 seconds. Limits: 6 an hour for each address and 25 a day for everyone.
 - **Prism** checks names, words and open answers before they appear on the big screen. The host can remove any of them.
 - **The server keeps the answers, the clock and the points.** A phone gets the right answer only after the host closes the question.
 - **Ready-made sets:** hear the feeling, New Year party, Know India, warm-up, Bluff Master, and after a training.
@@ -216,6 +217,7 @@ Only a reply written by the server can be voiced, so the page cannot be used to 
 | Sarvam's latest TTS model | Plays Bulbul: acts each line in five feelings, and again in rematches. Speaks for the agents, is the clue in the eleven 3D games, and says a visitor's line three ways in the Feeling Coach | `perform`, `speakReply`, `coachTake` | No AI player |
 | Saaras v4 | Hears what a player recorded, writes down every AI clip for the voice check-up, and checks that each dubbed guide is in the right language | `hear` | Anyone could publish any audio |
 | Dictate | Turns speech to an agent into clean text | `dictate` | Agents would answer half-finished sentences |
+| Cowork (Managed Agents) | Research quiz in Bulbul Live: an agent with web search reads about the host's topic and writes questions, each with the page it came from | `startResearch`, `lookResearch` in [`lib/research.js`](lib/research.js) | The quiz writer could use only what the model remembers, with no source to check |
 | Voice Agents | Runs the live calls: listens, answers and speaks | `ticket` in [`lib/live.js`](lib/live.js), [`public/live.js`](public/live.js) | There would be no live call |
 | Document AI | Reads a photo of a page, so an agent can answer from it | `readPage` | Visitors would have to type the page |
 | Token Factory (`gemma4`) | A second, separate model checks facts and quizzes before they are shown | `secondCheck` | One model would mark its own work |
