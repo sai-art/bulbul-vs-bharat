@@ -51,3 +51,22 @@ export const SOUNDS = {
 };
 /** The language of a list that is not written in every language yet. */
 export const lineLang = (list, l) => (list[l] ? l : 'en');
+/** Tongue Twister. Old folk lines and a few of our own, from easy to hard. Saaras writes down what the player said, and the server compares the two. */
+export const TWISTERS = {
+  en: ['Red lorry, yellow lorry, red lorry, yellow lorry.', 'Betty bought a bit of better butter.', 'Ten tall taxis turned towards Tirupati.', 'Six sticky snacks sat on Sita’s seat.', 'Fresh fried fish, fish fresh fried.', 'Seven slippery snails slowly slid south.'],
+  hi: ['कच्चा पापड़, पक्का पापड़, कच्चा पापड़, पक्का पापड़।', 'ऊँट ऊँचा, ऊँट की पीठ ऊँची।', 'पीतल के पतीले में पपीता पीला पीला।', 'खड़क सिंह के खड़कने से खड़कती हैं खिड़कियाँ।', 'समझ समझ के समझ को समझो, समझ समझना भी एक समझ है।', 'चंदू के चाचा ने चंदू की चाची को चाँदनी चौक में चाँदी के चम्मच से चटनी चटाई।'],
+  te: ['నల్ల లారీ, ఎర్ర లారీ, నల్ల లారీ, ఎర్ర లారీ.', 'నానీ, నీ నూనె నాది, నా నూనె నీది.', 'గాదె కింద పందికొక్కు, పందికొక్కు మీద గాదె.', 'కాకీ కప్ప కాకరకాయ కొరికింది.', 'చిట్టి చిలకమ్మ చెట్టు మీద చిటపట చినుకులు చూసింది.', 'లక్ష భక్ష్యాలు భక్షించే లక్ష్మయ్యకు ఒక భక్ష్యం లక్ష్యమా?']
+};
+/** Ready-made quizzes: the kind, the question, and the answers with the right one first. The host can change everything. */
+export const PARTY = {
+  newyear: {
+    en: [['poll', 'How will you welcome 2027?', 'With family', 'With friends', 'Fast asleep', 'At work'], ['cloud', 'One word for 2026'], ['choice', 'Which of these countries enters the New Year first?', 'Kiribati', 'India', 'Brazil', 'United Kingdom'], ['feel', ''], ['open', 'What is your promise for 2027?']],
+    hi: [['poll', '2027 का स्वागत कैसे करेंगे?', 'परिवार के साथ', 'दोस्तों के साथ', 'सोते हुए', 'काम पर'], ['cloud', '2026 के लिए एक शब्द'], ['choice', 'इनमें से किस देश में नया साल सबसे पहले आता है?', 'किरिबाती', 'भारत', 'ब्राज़ील', 'ब्रिटेन'], ['feel', ''], ['open', '2027 के लिए आपका वादा क्या है?']],
+    te: [['poll', '2027కి ఎలా స్వాగతం పలుకుతారు?', 'కుటుంబంతో', 'ఫ్రెండ్స్‌తో', 'నిద్రపోతూ', 'పని చేస్తూ'], ['cloud', '2026ని ఒక్క మాటలో చెప్పండి'], ['choice', 'వీటిలో ఏ దేశంలో కొత్త సంవత్సరం ముందుగా వస్తుంది?', 'కిరిబాటి', 'భారతదేశం', 'బ్రెజిల్', 'బ్రిటన్'], ['feel', ''], ['open', '2027 కోసం మీ మాట ఏమిటి?']]
+  },
+  india: {
+    en: [['choice', 'Which animal is India’s national animal?', 'Tiger', 'Lion', 'Elephant', 'Peacock'], ['choice', 'Which city is called the Pink City?', 'Jaipur', 'Udaipur', 'Mysuru', 'Bhopal'], ['choice', 'Which state is the largest by area?', 'Rajasthan', 'Maharashtra', 'Uttar Pradesh', 'Madhya Pradesh'], ['choice', 'Who wrote India’s national anthem?', 'Rabindranath Tagore', 'Sarojini Naidu', 'Premchand', 'Subramania Bharati'], ['guess', 'How many states does India have?', 28]],
+    hi: [['choice', 'भारत का राष्ट्रीय पशु कौन सा है?', 'बाघ', 'शेर', 'हाथी', 'मोर'], ['choice', 'गुलाबी नगरी किसे कहते हैं?', 'जयपुर', 'उदयपुर', 'मैसूरु', 'भोपाल'], ['choice', 'क्षेत्रफल में सबसे बड़ा राज्य कौन सा है?', 'राजस्थान', 'महाराष्ट्र', 'उत्तर प्रदेश', 'मध्य प्रदेश'], ['choice', 'भारत का राष्ट्रगान किसने लिखा?', 'रवींद्रनाथ टैगोर', 'सरोजिनी नायडू', 'प्रेमचंद', 'सुब्रमण्यम भारती'], ['guess', 'भारत में कितने राज्य हैं?', 28]],
+    te: [['choice', 'భారతదేశ జాతీయ జంతువు ఏది?', 'పులి', 'సింహం', 'ఏనుగు', 'నెమలి'], ['choice', 'పింక్ సిటీ అని ఏ నగరాన్ని అంటారు?', 'జైపూర్', 'ఉదయపూర్', 'మైసూరు', 'భోపాల్'], ['choice', 'విస్తీర్ణంలో అతిపెద్ద రాష్ట్రం ఏది?', 'రాజస్థాన్', 'మహారాష్ట్ర', 'ఉత్తరప్రదేశ్', 'మధ్యప్రదేశ్'], ['choice', 'జాతీయ గీతాన్ని ఎవరు రాశారు?', 'రవీంద్రనాథ్ ఠాగూర్', 'సరోజినీ నాయుడు', 'ప్రేమ్‌చంద్', 'సుబ్రహ్మణ్య భారతి'], ['guess', 'భారతదేశంలో ఎన్ని రాష్ట్రాలు ఉన్నాయి?', 28]]
+  }
+};

@@ -1,7 +1,7 @@
 // Three small challenges every day, and a rank that grows with play. Everything here is kept on this phone only: it is a reason to
 // come back, not a score that others can see. The scoreboards of the games are kept by the server.
 import { portrait } from '/cast.js';
-const RANKS = [0, 100, 300, 700, 1500], WAYS = ['hunt', 'reflex', 'typing', 'sound', 'bluff', 'roast', 'heist', 'chai', 'kite', 'laddu'], FACES = ['still', 'happy', 'happy', 'happy', 'happy'];
+const RANKS = [0, 100, 300, 700, 1500], WAYS = ['odd', 'pairs', 'twist', 'hunt', 'reflex', 'typing', 'sound', 'bluff', 'roast', 'heist', 'chai', 'kite', 'laddu'], FACES = ['still', 'happy', 'happy', 'happy', 'happy'];
 const day = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10), before = (d) => new Date(new Date(`${d}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
 export const rankOf = (xp) => RANKS.findLastIndex((v) => xp >= v);
 /** The challenges of a day are the same for everyone. */
@@ -23,5 +23,5 @@ export function quests(x) {
       <div><h2>${t('qsT')}</h2><ul>${challenges(s.day).map((c) => { const n = at(s, c), ok = n >= c.want; return `<li class="${ok ? 'met' : ''}"><i aria-hidden="true">${ok ? '✓' : ''}</i>${c.game && !ok ? `<button class="link" data-game="${c.game}">${label(c)}</button>` : `<span>${label(c)}</span>`}<small>${ok ? '+30' : `${n} / ${c.want}`}</small></li>`; }).join('')}</ul></div></section>`;
   }
   const line = (g) => `<div class="gain${g.up ? ' up' : ''}"><b>+${g.gain}</b>${g.met.map((c) => `<span>✓ ${label(c)}</span>`).join('')}${g.up ? `<strong>${t('rkU')} ${t(`rk${rankOf(box.get('xp', 0)) + 1}`)}</strong>` : ''}</div>`;
-  return { played, card, line };
+  return { played, card, line, rank: () => words(`rk${rankOf(box.get('xp', 0)) + 1}`) };
 }

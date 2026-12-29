@@ -3,7 +3,7 @@
 import { LANGUAGES, UI } from '/languages.js';
 import { face } from '/cast.js';
 import { Mixer, chooser, dice } from '/audio.js';
-import { confetti } from '/flat.js';
+import { confetti, scoreCard } from '/flat.js';
 import { quests } from '/quests.js';
 import { liveRooms } from '/rooms.js';
 
@@ -11,10 +11,11 @@ import { liveRooms } from '/rooms.js';
     hard: 1 to 3. cues: what each feeling asks you to do, shown before the first run. */
 const G = (n, bed, fx, more = {}) => ({ n: `g${n}n`, d: `g${n}d`, bed, fx, ...more });
 /** The quick games are drawn by the page, without 3D. */
-const Q = (n, bed, fx, more = {}) => ({ n: `h${n}n`, d: `h${n}d`, bed, fx, flat: true, ...more });
+const Q = (n, bed, fx, more = {}, set = 'h') => ({ n: `${set}${n}n`, d: `${set}${n}d`, bed, fx, flat: true, ...more });
 export const GAMES = {
   prix: G(11, 'street', ['skid', 'horn', 'bump', 'cheer', 'chime'], { nolives: true, hard: 2, live: true, cues: { happy: 'pxB', angry: 'pxK', fear: 'pxL', confused: 'pxN' } }),
   daily: G(10, null, ['tick', 'chime'], { nolives: true }), heist: G(1, 'garden', ['leaves', 'gasp', 'step1', 'step2', 'step3', 'chime', 'rain'], { clock: true, cues: { angry: 'hmFz', fear: 'hmSide', happy: 'hmRun', sad: 'hmRun', confused: 'hmRun' } }), auto: G(5, 'street', ['skid', 'horn', 'bump'], { hard: 1 }), cricket: G(2, 'street', ['bat', 'cheer', 'stumps'], { hard: 2, cues: { angry: 'gcF', happy: 'gcM', sad: 'gcS' } }),
+  odd: Q(1, null, ['chime'], { hard: 2 }, 'p'), pairs: Q(2, null, ['chime'], { hard: 2 }, 'p'), twist: Q(3, null, ['chime'], { hard: 3 }, 'p'),
   hunt: Q(1, 'wind', ['step1', 'chime'], { cues: { happy: 'h1a', confused: 'h1b', sad: 'h1c', angry: 'h1s' } }), reflex: Q(2, null, ['chime'], { hard: 2 }), typing: Q(3, null, ['tick'], { hard: 2 }), sound: Q(4, null, ['bat', 'pour', 'cash', 'horn', 'rain', 'paper', 'skid', 'step1'], { hard: 1 }), bluff: Q(5, null, ['chime'], { hard: 2 }), roast: Q(6, null, ['magic'], { nolives: true, talk: true, hard: 1 }),
   chai: G(6, 'stall', ['pour', 'cup', 'cash', 'paper', 'gasp']), kite: G(7, 'wind', ['snap', 'flap'], { hard: 1 }), laddu: G(3, null, ['gasp', 'chime']), echo: G(8, 'garden', ['chime'], { hard: 3 }), cheer: G(9, 'rain', ['magic', 'flap'], { nolives: true, talk: true }), dark: G(4, 'night', ['chime', 'bump'], { clock: true })
 };
@@ -198,7 +199,8 @@ export function arcade(x) {
   async function finish(id, e, alive, o) {
     if (!alive()) return; if (o.room) return rooms.over(id, e, alive); const { score } = e, name = words(GAMES[id].n), daily = id === 'daily', link = `${location.origin}/#play=${id}.${x.lang()}`, dare = words('gmDare').replace('{n}', score).replace('{g}', name), c = $('#cover'), right = e.cues.filter(([, ok]) => ok).length, gain = goals.played(id, score, right); c.hidden = false; c.style.background = 'rgba(12,22,48,.55)';
     if (e.cues.length) e.stats.unshift([t('pxRt'), `${right} / ${e.cues.length}`]); const quick = e.react.filter((v) => v > 0); if (quick.length) e.stats.push([t('rsFast'), `${(Math.min(...quick) / 1000).toFixed(2)} s`]); if (e.cues.length) Object.assign(e.more, { right, of: e.cues.length });
-    c.innerHTML = `<div><p class="lead">${id === 'prix' && e.more.place ? `${t('pxPl')} ${e.more.place}` : t('gmOver')}</p><p class="huge"><b>${score}</b><span>${t('gmScore')}</span></p>${e.stats.length ? `<dl class="stats">${e.stats.map(([l, v, best]) => `<div class="${best ? 'top' : ''}"><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${goals.line(gain)}<div id="vs"></div>${daily || o.duel ? '' : `<button class="go wa" id="du">${t('duT')}</button>`}<button class="go${daily || o.duel ? '' : ' second'}" id="ag">${o.duel ? t('duRe') : t('gmPlay')}</button>${daily ? `<a class="go wa linkgo" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${dare} ${link}`)}">${t('tcW')}</a><p class="note">${t('gmOnce')}</p>` : ''}<div id="bd">${skel}</div><button class="quiet" id="mo">${t('gmMore')}</button></div>`;
+    c.innerHTML = `<div><p class="lead">${id === 'prix' && e.more.place ? `${t('pxPl')} ${e.more.place}` : t('gmOver')}</p><p class="huge"><b>${score}</b><span>${t('gmScore')}</span></p>${e.stats.length ? `<dl class="stats">${e.stats.map(([l, v, best]) => `<div class="${best ? 'top' : ''}"><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${goals.line(gain)}<div id="vs"></div>${daily || o.duel ? '' : `<button class="go wa" id="du">${t('duT')}</button>`}<button class="go${daily || o.duel ? '' : ' second'}" id="ag">${o.duel ? t('duRe') : t('gmPlay')}</button>${daily ? `<a class="go wa linkgo" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${dare} ${link}`)}">${t('tcW')}</a><p class="note">${t('gmOnce')}</p>` : ''}<div id="bd">${skel}</div>${score ? `<button class="quiet" id="pic">${t('shP')}</button>` : ''}<button class="quiet" id="mo">${t('gmMore')}</button></div>`;
+    if ($('#pic')) $('#pic').onclick = async () => { const b = $('#pic'); b.disabled = true; try { const f = await scoreCard({ game: name, score, name: box.get('nick', ''), rank: goals.rank(), dare: words('duBeat').replace('{n}', box.get('nick', '') || words('duYou')).replace('{s}', score) }); if (navigator.canShare?.({ files: [f] })) await x.share(dare, link, f); else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); } } catch (err) { fail(err); } if (alive()) b.disabled = false; };
     c.scrollTop = 0; $('#ag').onclick = () => { tell('again'); play(id); }; $('#mo').onclick = hub; if (gain.up || gain.met.length) confetti(); else if (score) burst('#ffcb3d'); sfx(score ? 'great' : 'over', .5);
     const sent = api('vote', { run: e.run, score, react: e.react, cues: e.cues, more: e.more, session, ...(e.trace ? { trace: e.trace } : {}), ...(e.named.length ? { named: e.named } : {}) });
     // A challenge is made from this very run. The link is sent with the player's own app, so nothing goes out by itself.
@@ -216,5 +218,5 @@ export function arcade(x) {
     const d = /^#duel=([A-Za-z0-9]{5})$/.exec(hash || ''); if (d) return () => openDuel(d[1].toUpperCase()); const q = /^#room(?:=([A-Za-z0-9]{4}))?$/.exec(hash || ''); if (q) return () => rooms.lobby(q[1]?.toUpperCase());
     const m = /^#play=([a-z]+)(?:\.([a-z]+))?$/.exec(hash || ''); if (!m || !GAMES[m[1]]) return null; return () => { if (m[2] && Object.hasOwn(LANGUAGES, m[2])) x.setLang(m[2]); return play(m[1]); };
   }
-  return { hub, best, play, star, card: goals.card, tiles: () => ['daily', 'hunt', 'bluff', 'typing', 'sound', 'reflex', 'roast', ...rest()].slice(0, 8).map(tile).join(''), open: () => { openTiles(); openStar(); }, fromLink, hush: () => mix.hush(), leave: () => { mix.leave(); stopGame?.(); stopGame = null; rooms.leave(); } };
+  return { hub, best, play, star, card: goals.card, tiles: () => ['daily', 'odd', 'twist', 'hunt', 'bluff', 'pairs', 'typing', 'roast', ...rest()].slice(0, 8).map(tile).join(''), open: () => { openTiles(); openStar(); }, fromLink, hush: () => mix.hush(), leave: () => { mix.leave(); stopGame?.(); stopGame = null; rooms.leave(); } };
 }

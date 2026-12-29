@@ -3,6 +3,7 @@
 import { face } from '/cast.js';
 import { FEELINGS, LANGUAGES, UI } from '/languages.js';
 import { birdie, confetti } from '/flat.js';
+import { PARTY, lineLang } from '/play-lines.js';
 import { qrSvg } from '/qr.js';
 import { tongueOf, waiting } from '/sayit.js';
 
@@ -20,7 +21,11 @@ export function bulbulLive(x) {
   const follow = (code, quick, draw) => { const at = x.screen(); let bad = 0, wait = 0; const beat = async () => { clearTimeout(wait); try { const r = await page(code); bad = 0; if (at !== x.screen()) return; draw(r); if (r.state === 'done') return; } catch (e) { if (at !== x.screen()) return; if (/no open quiz/.test(e.message)) return draw(null); bad++; console.warn(e.message); } wait = setTimeout(beat, (document.hidden ? 4000 : quick + Math.random() * 300) * Math.min(6, 1 + bad)); }; wait = setTimeout(beat, quick); return beat; };
 
   // ---- ready-made quizzes, in the player's own language
+  /** A set from play-lines.js. The right answer is written first there, so the places are mixed here. */
+  const party = (id) => PARTY[id][lineLang(PARTY[id], x.ui())].map(([kind, text, ...rest]) => { const o = BLANK[kind](); o.text = text; if (kind === 'guess') o.answer = rest[0]; if (kind === 'poll') o.options = rest; if (kind === 'choice') { const at = Math.floor(Math.random() * rest.length), list = rest.slice(1); list.splice(at, 0, rest[0]); o.options = list; o.answer = at; } return o; });
   const readyMade = () => [
+    ['newyear', 'qnT', 'qnD', ['happy', 'happy', 'happy'], () => ({ title: words('qnT'), questions: party('newyear') })],
+    ['india', 'qgT', 'qgD', ['happy', 'confused', 'happy'], () => ({ title: words('qgT'), questions: party('india') })],
     ['feel', 'qzF', 'qzFL', ['happy', 'angry', 'sad'], () => ({ title: words('qzF'), questions: Array.from({ length: 5 }, BLANK.feel) })],
     ['warm', 'qzW', 'qzWL', ['happy', 'happy', 'confused'], () => ({ title: words('qzW'), questions: [{ ...BLANK.poll(), text: words('qw1'), options: ['qw1a', 'qw1b', 'qw1c', 'qw1d'].map(words) }, { ...BLANK.rate(), text: words('qw2') }, { ...BLANK.cloud(), text: words('qw3') }] })],
     ['bluff', 'h5n', 'h5d', ['confused', 'happy', 'still'], () => ({ title: words('h5n'), questions: [1, 2, 3].map(() => ({ ...BLANK.choice(), text: words('h5q'), options: ['', '', ''], answer: 2, seconds: 30 })) })],
