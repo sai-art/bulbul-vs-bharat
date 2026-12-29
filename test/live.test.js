@@ -2,13 +2,17 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { onceEach } from '../lib/agents.js';
+import { onceEach, readReply } from '../lib/agents.js';
+import { closeness } from '../lib/twist.js';
 import { nearby, points } from '../lib/quiz.js';
 import { zoneLine } from '../lib/zone.js';
 import { KEYS, LETTERS, PICTURES, PICTURE_WORDS, SPOKEN, STORIES, STORY_WORDS } from '../public/kids-words.js';
 import { UI } from '../public/languages.js';
+import { BLUFF, PARTY, SOUNDS, TWISTERS, TYPING } from '../public/play-lines.js';
+import { NOISES } from '../public/noises.js';
+import { existsSync, readFileSync } from 'node:fs';
 import { server } from './dev-server.js';
-import { calls, installMock, mock } from './mock.js';
+import { calls, installMock, mock, tone } from './mock.js';
 
 let base; const sid = () => randomBytes(16).toString('hex'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const send = async (path, body, headers = {}) => { const r = await fetch(base + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) } : {}); return [r.status, await r.json().catch(() => null)]; };
@@ -68,4 +72,33 @@ test('the Kids Zone has every word in every language, and every story ends', () 
 test('a Kids Zone voice is made once and shared, and only fixed lines can be asked for', async () => {
   calls.length = 0; const get = (n) => fetch(`${base}/api/audio?zone=${n}`), one = await get('te.w.cat'); assert.equal(one.status, 200); assert.equal(one.headers.get('content-type'), 'audio/wav'); assert.match(one.headers.get('cache-control'), /public/); await get('te.w.cat'); assert.equal(calls.filter((c) => c.path === '/text-to-speech').length, 1);
   for (const bad of ['te.w.gun', 'xx.kd1', 'te.toString', '__proto__.w.cat', 'te.navResults']) assert.equal((await get(bad)).status, 404, bad); assert.equal(zoneLine('ta.s.fly.a'), null);
+});
+test('the quick games: every line, sound and picture is there, and a run is counted', async () => {
+  for (const [l, list] of Object.entries(TYPING)) { assert.equal(list.length, 8); for (const [typed, said] of list) { assert.match(typed, /^[A-Za-z ,]+$/, `${l}: any keyboard can type it`); assert.ok(typed.length <= 90 && said); } }
+  for (const [l, sets] of Object.entries(BLUFF)) { assert.equal(sets.length, BLUFF.en.length); for (const x of sets) { assert.equal(x.length, 4, l); assert.equal(new Set(x).size, 4); } }
+  for (const [id, s] of Object.entries(SOUNDS)) { assert.ok(s[1] && s[2] && s[3], id); assert.ok(s[4] === 'fx' ? existsSync(new URL(`../public/sfx/${id}.mp3`, import.meta.url)) : typeof NOISES[id] === 'function', id); }
+  const code = readFileSync(new URL('../public/games.js', import.meta.url), 'utf8'); for (const id of ['hunt', 'reflex', 'typing', 'sound', 'bluff', 'roast', 'odd', 'pairs', 'twist']) { assert.ok(existsSync(new URL(`../public/games/${id}.jpg`, import.meta.url)), id); assert.ok(existsSync(new URL(`../public/game-${id}.js`, import.meta.url)), id); assert.ok(code.includes(`${id}: Q(`), id); }
+  const session = sid(); for (const game of ['typing', 'sound', 'bluff', 'roast']) { const [st, d] = await send(`/api/round?game=${game}&lang=od&session=${session}`); assert.equal(st, 200, game); const [ok, r] = await send('/api/vote', { run: d.run, score: 4, session }); assert.equal(ok, 200, game); assert.equal(r.best, 4); assert.equal((await send('/api/vote', { run: 'f'.repeat(24), score: 4, session }))[0] >= 400, true); }
+  for (const n of ['hi.b.2.3', 'te.t.7', 'en.b.9.0']) assert.equal((await fetch(`${base}/api/audio?zone=${n}`)).status, 200, n); for (const n of ['hi.b.2.9', 'te.t.8', 'ta.t.1']) assert.equal((await fetch(`${base}/api/audio?zone=${n}`)).status, 404, n);
+});
+test('Roast the Bot: a good joke lowers the ego, and the rules forbid jokes about people', async () => {
+  const keep = mock.reply; mock.reply = { say: 'Ouch! Even my battery felt that.', feeling: 'sad', ego: { show: true, hit: 'great' } };
+  try { calls.length = 0; const [st, r] = await send('/api/agent', { do: 'talk', session: sid(), agent: 'roaster', lang: 'en', past: [], text: 'You need a software update to understand jokes' }); assert.equal(st, 200); assert.deepEqual(r.action, { kind: 'ego', drop: 34 }); assert.ok(calls.some((c) => /Never joke about a real person/.test(c.body?.messages?.[0]?.content || ''))); } finally { mock.reply = keep; }
+});
+test('daily challenges are the same for everyone on a day, and the rank only grows', async () => {
+  const src = readFileSync(new URL('../public/quests.js', import.meta.url), 'utf8').replace("import { portrait } from '/cast.js';", 'const portrait = () => "";'), q = await import(`data:text/javascript,${encodeURIComponent(src)}`), store = {}, box = { get: (k, d) => store[k] ?? d, set: (k, v) => { store[k] = structuredClone(v); } };
+  for (let i = 0; i < 40; i++) { const d = new Date(Date.UTC(2026, 11, 20 + i)).toISOString().slice(0, 10), c = q.challenges(d); assert.equal(c.length, 3); assert.deepEqual(c, q.challenges(d)); assert.ok(c[2].game); }
+  const x = q.quests({ box, t: (k) => UI.en[k] || k, esc: (s) => s, words: (k) => UI.en[k], name: () => 'h1n' }); let up = 0; for (let i = 0; i < 12; i++) up += Number(x.played('hunt', 20, 3).up); assert.ok(store.xp >= 120 && store.xp <= 230); assert.ok(up >= 1); assert.equal(store.streak.n, 1); assert.match(x.card(), /Today’s challenges/); assert.ok(!/\{[ngr]\}|undefined|NaN/.test(x.card())); assert.equal(q.rankOf(0), 0); assert.equal(q.rankOf(5000), 4);
+});
+test('when the first model writes without end, its words are rescued, and when it says nothing the spare model answers', async () => {
+  assert.equal(readReply('roaster', '{"say":"Ouch! That hurt.","feeling":"sad","ego":{"show":true,"hit":"   \n\n', '2026-12-29T09:00').say, 'Ouch! That hurt.'); assert.equal(readReply('roaster', '\n\n  {"say":', 'x'), null);
+  const real = globalThis.fetch, seen = []; globalThis.fetch = async (url, init) => { const u = String(url); if (u.endsWith('/v1/chat/completions')) { seen.push('105b'); return new Response(JSON.stringify({ choices: [{ message: { content: '   ' } }] }), { status: 200 }); } if (u.endsWith('/v2/chat/completions') && /only, that fits this schema/.test(init.body)) { seen.push('spare'); return new Response(JSON.stringify({ choices: [{ message: { content: 'Sure: {"say":"I am back.","feeling":"happy"}' } }] }), { status: 200 }); } return real(url, init); };
+  try { const [st, r] = await send('/api/agent', { do: 'talk', session: sid(), agent: 'guide', lang: 'en', past: [], text: 'Hello' }); assert.equal(st, 200); assert.equal(r.say, 'I am back.'); assert.deepEqual(seen, ['105b', 'spare']); } finally { globalThis.fetch = real; }
+});
+test('Tongue Twister: the server compares what Saaras heard with the line, and keeps nothing', async () => {
+  for (const [l, list] of Object.entries(TWISTERS)) { assert.equal(list.length, 6, l); for (const s of list) assert.equal(closeness(s, s.replace(/[,.।?]/g, '')), 100); } assert.equal(closeness('Red lorry', ''), 0); assert.ok(closeness(TWISTERS.en[0], 'red lolly yellow lolly red lorry yellow lorry') > 80); assert.ok(closeness(TWISTERS.en[0], 'hello how are you') < 50);
+  const keep = mock.transcript, audio = tone(2).toString('base64'); mock.transcript = 'Betty bought a bit of better butter'; try { const [st, r] = await send('/api/agent', { do: 'twist', session: sid(), lang: 'en', i: 1, audio }); assert.equal(st, 200); assert.equal(r.score, 100); assert.equal((await send('/api/agent', { do: 'twist', session: sid(), lang: 'ta', i: 1, audio }))[0], 400); assert.equal((await send('/api/agent', { do: 'twist', session: sid(), lang: 'en', i: 9, audio }))[0], 400); } finally { mock.transcript = keep; }
+});
+test('every ready-made quiz can be opened as it is, in each of its languages', async () => {
+  for (const sets of Object.values(PARTY)) for (const [lang, list] of Object.entries(sets)) { const questions = list.filter(([k]) => k !== 'feel').map(([kind, text, ...rest]) => ({ kind, text, seconds: 20, ...(kind === 'guess' ? { answer: rest[0] } : { options: rest, answer: 0 }) })), [st, q] = await quiz(sid(), 'open', { lang, title: 'x', questions }); assert.equal(st, 200, `${lang} ${q?.error}`); }
 });

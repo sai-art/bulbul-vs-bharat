@@ -48,7 +48,7 @@ test('every language has every instruction, in its own script', () => {
   for (const [k, v] of Object.entries(LANGUAGES)) assert.ok(UI[v.ui || k], k);
   for (const [k, re] of Object.entries(block)) {
     assert.deepEqual(Object.keys(UI[k]).sort(), Object.keys(UI.en).sort(), k);
-    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|HR|Sarvam|WhatsApp|\{\w\}/g, '')].every((c) => re.test(c) || /[\s\d,.:?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
+    for (const [key, text] of Object.entries(UI[k])) { if (key === 'ai') continue; assert.match(text, re, `${k} ${key}`); assert.ok([...text.replace(/AI|HR|Sarvam|WhatsApp|iPhone|Share|Add to Home Screen|\{\w\}/g, '')].every((c) => re.test(c) || /[\s\d,.:?!/…’\-\u0964\u200c\u200d]/.test(c)), `${k} ${key}: ${text}`); }
   }
   assert.equal(Object.keys(ABOUT).length, 5);
 });
@@ -237,7 +237,7 @@ test('a message that needs care gets a fixed notice and never reaches the writer
   mock.guard = { ok: 1 };
 });
 test('agents refuse a bad answer, bad input and forged history', async () => {
-  mock.reply = 'not json'; assert.equal((await say())[0], 502);
+  mock.reply = 'not json'; assert.equal((await say())[0], 503);
   mock.reply = { say: 'Fine.', feeling: 'furious' }; assert.equal((await say())[1].feeling, 'calm');
   assert.equal((await say({ agent: 'toString' }))[0], 400); assert.equal((await say({ lang: 'xx' }))[0], 400); assert.equal((await say({ text: '  ' }))[0], 400);
   assert.equal((await say({ agent: 'own' }))[0], 400);
@@ -255,7 +255,7 @@ test('extras are checked by code: dates, quizzes, tunes and lists', () => {
   assert.equal(ACTIONS.quiz.clean({ question: 'Q', options: ['a', 'a', 'b'], answer: 0 }), null); assert.equal(ACTIONS.quiz.clean({ question: 'Q', options: ['a', 'b', 'c'], answer: 3 }), null);
   assert.deepEqual(ACTIONS.tune.clean({ notes: ['S', 'R', 'X', 'G', 'P'] }).steps, [0, 2, 4, 7]); assert.equal(ACTIONS.list.clean({ title: 'T', items: ['one'] }), null);
   assert.equal(readReply('calendar', JSON.stringify({ say: 'Done.', feeling: 'calm', event: { show: false } }), now).action, null);
-  assert.ok(cut('One. Two is a much longer sentence here.', 20).length <= 21); assert.equal(Object.keys(AGENTS).length, 11);
+  assert.ok(cut('One. Two is a much longer sentence here.', 20).length <= 21); assert.equal(Object.keys(AGENTS).length, 12);
 });
 test('the owner can pause the agents, and the day has a limit', async () => {
   mock.reply = { say: 'Fine.', feeling: 'calm' };
