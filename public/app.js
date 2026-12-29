@@ -177,7 +177,7 @@ async function home() {
   show(`<div class="rowwrap"><button class="langpill" id="pick">${GLOBE}<span>${LANGUAGES[lang].name}</span><em>${ui() === 'en' ? 'Change language' : `${t('lang')}<small>Change language</small>`}</em></button><button class="langpill me" id="me">${FACE}<span>${esc(box.get('nick', '')) || t('plY')}</span></button></div><h1><span>${t('hmH')}</span> <span>${t('head1')}</span></h1><p class="lead">${t('hmL')}</p>
     <div id="mini"><button class="go" id="mgo">${PLAY}${t('listen')}</button></div>
     <nav class="doors" aria-label="Bulbul">${[['games', '🎮', 'gmT'], ['quiz', '🏆', 'qzMake'], ['kids', '🥭', 'kdT'], ['rest', '🌿', 'rsT']].map(([k, i, n]) => `<button data-door="${k}"><i aria-hidden="true">${i}</i>${t(n)}</button>`).join('')}</nav>
-    <section class="arc"><h2>${t('gmT')}</h2>${games.star()}<div class="agents row">${games.tiles()}</div>${games.card()}<button class="quiet" id="all">${t('gmMore')}</button></section>
+    <section class="arc"><h2>${t('gmT')}</h2>${games.tale()}${games.star()}<div class="agents row">${games.tiles()}</div>${games.card()}<button class="quiet" id="all">${t('gmMore')}</button></section>
     ${zones.quiz()}
     ${install.card()}${say.card()}
     <section class="second"><h2><span>${t('tcH1')}</span> <span>${t('tcH2')}</span></h2><p>${t('tcL')}</p><button class="quiet" id="tch">${t('tcT')}</button></section>
