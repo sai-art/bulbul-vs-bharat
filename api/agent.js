@@ -48,7 +48,7 @@ async function talk(req) {
   // Prism goes first. A message that needs care gets a fixed, checked notice and never reaches the writer.
   const notice = await guard(message, mine ? `${mine.name}: ${mine.job}` : AGENTS[agent].job, before.at(-1)?.text || '', page);
   if (notice !== 'ok') return { heard: message, notice };
-  const ask = { agent, lang, own: mine, now, past: before, message, page, team: req.body.team === true, worry: Number.isInteger(req.body.worry) ? req.body.worry : undefined };
+  const ask = { agent, lang, own: mine, now, past: before, message, page, team: req.body.team === true, worry: Number.isInteger(req.body.worry) ? req.body.worry : undefined, won: Number.isInteger(req.body.won) ? Math.max(0, Math.min(100, req.body.won)) : 0 };
   const last = before.findLast((m) => !m.me)?.text || ''; const once = async (spare) => { try { const raw = await converse(ask, spare), r = readReply(agent, raw, now, last); if (!r) console.warn(`${spare ? 'The spare model' : 'Sarvam 105B'} gave no usable reply: ${raw.length} letters, ${raw.slice(0, 160)}`); return r; } catch (e) { console.warn(e.message); return null; } };
   let reply = (await once(false)) || (await once(true)) || (await once(false)), checked = false;
   if (!reply) throw new Stop(503, 'Bulbul is very busy right now. Send it once more.');
@@ -62,7 +62,7 @@ async function talk(req) {
     }
   }
   const id = randomBytes(8).toString('hex'), style = Object.hasOwn(STYLES, own?.style || '') ? own.style : 'warm';
-  await many([['SET', `said:${id}`, JSON.stringify({ agent, lang, say: reply.say, feeling: reply.feeling, speaker: agentVoice(agent, lang, style) })], ['EXPIRE', `said:${id}`, 1800]]);
+  await many([['SET', `said:${id}`, JSON.stringify({ agent, lang, say: reply.say, feeling: reply.feeling, speaker: agentVoice(agent, lang, style, ask.worry) })], ['EXPIRE', `said:${id}`, 1800]]);
   return { heard: message, id, checked, ...reply };
 }
 
